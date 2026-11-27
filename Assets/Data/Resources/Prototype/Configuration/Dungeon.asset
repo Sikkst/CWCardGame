@@ -1,0 +1,16 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f056a68db65a43c2a7b62636d20f3b5f, type: 3}
+  m_Name: Dungeon
+  m_EditorClassIdentifier:
+  _floors:
+  - {fileID: 11400000, guid: 15b4c8f91f6b4b79ab8cf32116d42fa6, type: 2}

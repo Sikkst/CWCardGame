@@ -1,0 +1,18 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8a5e0aef0611439fa99a4694d16766eb, type: 3}
+  m_Name: StartingDecks
+  m_EditorClassIdentifier:
+  _decks:
+  - {fileID: 11400000, guid: f0666b28f90d4f5dbd18f0a082506e47, type: 2}
+  - {fileID: 11400000, guid: be3d7fcbac6443ce8e48a734ee8ae1c9, type: 2}
+  - {fileID: 11400000, guid: d2c2dbbb2b2d4d4cb8530d99462fe8cd, type: 2}

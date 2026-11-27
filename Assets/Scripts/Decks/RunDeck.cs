@@ -8,14 +8,11 @@ namespace CardGamePrototype.Decks
     /// <summary>Mutable card collection for one run; battles copy its cards when they start.</summary>
     public sealed class RunDeck
     {
-        public const int StartingStrikeCards = 6;
-        public const int StartingGuardCards = 4;
-
-        private readonly List<CardType> _cards = new List<CardType>();
-        private readonly ReadOnlyCollection<CardType> _readOnlyCards;
+        private readonly List<CardDefinition> _cards = new List<CardDefinition>();
+        private readonly ReadOnlyCollection<CardDefinition> _readOnlyCards;
 
         /// <summary>Cards currently owned for the run.</summary>
-        public IReadOnlyList<CardType> Cards
+        public IReadOnlyList<CardDefinition> Cards
         {
             get { return _readOnlyCards; }
         }
@@ -27,30 +24,28 @@ namespace CardGamePrototype.Decks
         }
 
         /// <summary>Creates a run deck with the prototype's starter cards.</summary>
-        public RunDeck()
+        public RunDeck() : this(PrototypeContent.StartingDeck.ExpandCards()) { }
+
+        /// <summary>Creates a run deck from explicitly supplied card definitions.</summary>
+        public RunDeck(IEnumerable<CardDefinition> cards)
         {
+            if (cards == null)
+                throw new ArgumentNullException("cards");
             _readOnlyCards = _cards.AsReadOnly();
-            AddCopies(CardType.Strike, StartingStrikeCards);
-            AddCopies(CardType.Guard, StartingGuardCards);
+            foreach (CardDefinition card in cards)
+                AddCard(card);
+            if (_cards.Count == 0)
+                throw new ArgumentException("A run deck must contain at least one card.", "cards");
         }
 
         /// <summary>Adds one card to the run deck.</summary>
-        public void AddCard(CardType card)
+        public void AddCard(CardDefinition card)
         {
-            if (card != CardType.Strike && card != CardType.Guard)
-            {
-                throw new ArgumentOutOfRangeException("card", "The card type is not available in this prototype.");
-            }
-
+            if (card == null)
+                throw new ArgumentNullException("card");
+            card.Validate();
             _cards.Add(card);
         }
 
-        private void AddCopies(CardType card, int count)
-        {
-            for (int i = 0; i < count; i++)
-            {
-                _cards.Add(card);
-            }
-        }
     }
 }

@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 22ba355e5e814de79cbf0937249d88a0, type: 3}
+  m_Name: Floor2
+  m_EditorClassIdentifier:
+  _id: floor_2
+  _displayName: "Тестовий поверх 2"
+  _encounters:
+  - {fileID: 11400000, guid: 603b32707f174df9ba375a895afb7566, type: 2}
+  - {fileID: 11400000, guid: 0b467207a21c4810b564ca94b16177ab, type: 2}
+  _boss: {fileID: 11400000, guid: 3022ccb32c9c4d46aee697b0cc9ddf48, type: 2}
+  _events:
+  - {fileID: 11400000, guid: 7ecfbac49e534fa596021c02950241e5, type: 2}
+  - {fileID: 11400000, guid: 155e39257c1247f9b482c639db8e87f6, type: 2}
+  _shop: {fileID: 11400000, guid: e621f704ca50493882bcc5e9132813b2, type: 2}

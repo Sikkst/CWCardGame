@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc38f2381b1046058e88a865aa463546, type: 3}
+  m_Name: AshManuscript
+  m_EditorClassIdentifier:
+  _id: AshManuscript
+  _displayName: "Рукопис у попелі"
+  _description: "На обгорілому вівтарі лежать записи хранительки. Спочатку вогню віддавали трави й кров. Останні сторінки містять лише імена. Серед рядків ви впізнаєте заклинання; під плитою блищать монети."
+  _choices:
+  - _text: "Переписати заклинання власною кров’ю"
+    _resultText: "Ваша кров оживляє літери Кривавої іскри. Поруч повільно проступає нове, ще не завершене ім’я."
+    _conditions:
+    - _type: 1
+      _amount: 5
+    _effects:
+    - _type: 3
+      _amount: 4
+    - _type: 4
+      _amount: 1
+      _card: {fileID: 11400000, guid: e19aeddc70ab4efab5cb04e9b2e59b32, type: 2}
+  - _text: "Забрати монети й залишити рукопис"
+    _resultText: "Ви забираєте 20 золотих із колишніх підношень. Попіл закриває список імен."
+    _conditions: []
+    _effects:
+    - _type: 0
+      _amount: 20
+  - _text: "Залишити вівтар недоторканим"
+    _resultText: "Деякі знання краще залишити серед попелу. Ви рушаєте далі."
+    _conditions: []
+    _effects: []

@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc38f2381b1046058e88a865aa463546, type: 3}
+  m_Name: RootWhispers
+  m_EditorClassIdentifier:
+  _id: RootWhispers
+  _displayName: "Імена під корінням"
+  _description: "Коріння обплело таблички з іменами мешканців обителі. Жодне не відповідає голосам, що шепочуть із-під землі. Вони пропонують пакт: частину крові зараз за міцніше тіло надалі."
+  _choices:
+  - _text: "Віддати 6 здоров’я та укласти пакт"
+    _resultText: "Коріння торкається вашої крові. Якщо ви пережили жертву, Кривавий завіт зміцнює ваше тіло."
+    _conditions:
+    - _type: 4
+      _amount: 1
+      _pact: {fileID: 11400000, guid: 9dfa47b0dbd4467197109c6d6eef8884, type: 2}
+    _effects:
+    - _type: 3
+      _amount: 6
+    - _type: 5
+      _amount: 1
+      _pact: {fileID: 11400000, guid: 9dfa47b0dbd4467197109c6d6eef8884, type: 2}
+  - _text: "Показати знак уже укладеного пакту"
+    _resultText: "Голоси впізнають знак Кривавого завіту. Коріння вивільняє 12 золотих, та жоден голос не може згадати своє ім’я."
+    _conditions:
+    - _type: 3
+      _amount: 1
+      _pact: {fileID: 11400000, guid: 9dfa47b0dbd4467197109c6d6eef8884, type: 2}
+    _effects:
+    - _type: 0
+      _amount: 12
+  - _text: "Відмовитися й відійти від коріння"
+    _resultText: "Ви не відповідаєте голосу. За спиною повільно стихає шепіт."
+    _conditions: []
+    _effects: []

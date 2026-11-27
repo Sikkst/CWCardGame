@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e9d039047338498b8cd30d33294b8546, type: 3}
+  m_Name: Shop
+  m_EditorClassIdentifier:
+  _displayName: "Крамниця за завісою"
+  _description: "Сліпий міняйло торгує викраденими підношеннями та послугами духів обителі."
+  _offerCount: 5
+  _products:
+  - _id: strike
+    _type: 0
+    _price: 25
+    _card: {fileID: 11400000, guid: 5b36d0ace6e041fdb3bb7f42237c6990, type: 2}
+  - _id: guard
+    _type: 0
+    _price: 25
+    _card: {fileID: 11400000, guid: c6dbfacc22cb48e48dc5ce5b0c67c562, type: 2}
+  - _id: familiar
+    _type: 0
+    _price: 35
+    _card: {fileID: 11400000, guid: db31f5b333be4f1c84e4faeeb8dec027, type: 2}
+  - _id: blood_spark
+    _type: 0
+    _price: 40
+    _card: {fileID: 11400000, guid: e19aeddc70ab4efab5cb04e9b2e59b32, type: 2}
+  - _id: blood_covenant
+    _type: 1
+    _price: 70
+    _pact: {fileID: 11400000, guid: 9dfa47b0dbd4467197109c6d6eef8884, type: 2}
+  - _id: feral_covenant
+    _type: 1
+    _price: 100
+    _pact: {fileID: 11400000, guid: 25ad916fc1a044d1b2b335fa12f08d38, type: 2}
+  - _id: healing
+    _type: 2
+    _price: 20
+    _healAmount: 12

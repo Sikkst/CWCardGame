@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 682060fb634c45ee85bf7ca0e42dcb51, type: 3}
+  m_Name: SummonWisp
+  m_EditorClassIdentifier:
+  _id: summon_wisp
+  _displayName: "Блукаючий вогник"
+  _description: "Прикликає вогника 1/2. Після його смерті відьма відновлює 1 здоров’я."
+  _category: 2
+  _rarity: 0
+  _costResource: 0
+  _cost: 1
+  _exhausts: 0
+  _effects:
+  - _effect: 2
+    _target: 8
+    _amount: 1
+    _attackChange: 0
+    _healthChange: 0
+    _creature: {fileID: 11400000, guid: 3010ad61765a456abcd618f673fde664, type: 2}
+    _status: {fileID: 0}

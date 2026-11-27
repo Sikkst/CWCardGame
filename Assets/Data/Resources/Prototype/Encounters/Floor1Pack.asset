@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 421175d6e8d2417aadef1580e82313b0, type: 3}
+  m_Name: Floor1Pack
+  m_EditorClassIdentifier:
+  _id: Floor1Pack
+  _displayName: "Ті, що стережуть підношення"
+  _description: "Гончак виходить із купи попелу. Послушник за його спиною шепоче ваше ім’я."
+  _enemies:
+  - {fileID: 11400000, guid: 5e14f964d2144bb89cbdc2511bc45bc1, type: 2}
+  - {fileID: 11400000, guid: afd5961b7f654101a908fee9f8791ef8, type: 2}

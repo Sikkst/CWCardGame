@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 682060fb634c45ee85bf7ca0e42dcb51, type: 3}
+  m_Name: BloodSpark
+  m_EditorClassIdentifier:
+  _id: blood_spark
+  _displayName: "Кривава іскра"
+  _description: "Завдає 8 шкоди ворогу."
+  _category: 1
+  _rarity: 1
+  _costResource: 1
+  _cost: 2
+  _exhausts: 0
+  _effects:
+  - _effect: 0
+    _target: 2
+    _amount: 8
+    _attackChange: 0
+    _healthChange: 0
+    _creature: {fileID: 0}
+    _status: {fileID: 0}

@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc38f2381b1046058e88a865aa463546, type: 3}
+  m_Name: MoonWell
+  m_EditorClassIdentifier:
+  _id: MoonWell
+  _displayName: "Криниця місячної води"
+  _description: "Перед обрядом мешканці обителі омивали тут руки. Тепер у криниці відбиваються чужі обличчя. Тінь старої відьми простягає чашу: залиште монети на камені, і місячна вода затягне рани."
+  _choices:
+  - _text: "Залишити 15 золотих і випити води"
+    _resultText: "Монети осідають серед забутих підношень. Вода затягує рани, а чуже відображення беззвучно називає вас своїм ім’ям."
+    _conditions:
+    - _type: 0
+      _amount: 15
+    _effects:
+    - _type: 1
+      _amount: 15
+    - _type: 2
+      _amount: 15
+  - _text: "Піти, не торкаючись води"
+    _resultText: "Відображення ще мить дивиться вам услід, а тоді зникає."
+    _conditions: []
+    _effects: []
