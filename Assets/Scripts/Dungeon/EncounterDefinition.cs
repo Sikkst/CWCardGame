@@ -19,6 +19,16 @@ namespace CardGamePrototype.Dungeon
         public string Description => _description;
         public IReadOnlyList<CreatureDefinition> Enemies => Array.AsReadOnly(_enemies);
 
+        /// <summary>Creates an unsaved encounter for controlled simulation variants.</summary>
+        public static EncounterDefinition CreateRuntime(string id, string displayName, CreatureDefinition[] enemies)
+        {
+            var encounter = CreateInstance<EncounterDefinition>();
+            encounter._id = id; encounter._displayName = displayName;
+            encounter._enemies = enemies == null ? null : (CreatureDefinition[])enemies.Clone();
+            encounter.Validate();
+            return encounter;
+        }
+
         [ContextMenu("Validate Configuration")]
         public void Validate()
         {

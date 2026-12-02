@@ -1,5 +1,8 @@
 # Minimal Battle Loop
 
+For the isolated, seeded automatic fight and its Editor window, see
+[BattleTesting.md](BattleTesting.md). This uses the same rules as the playable battle.
+
 ## Abbey of extinguished candles: first floor content
 
 Floor1 is now Обитель згаслих свічок: a buried witch sanctuary whose protective
@@ -975,13 +978,16 @@ The Starting Pacts array defaults to empty; setting it is only needed for this t
 ## Enemy target selection (development stage 5)
 
 Each living enemy attacks once in board order. Before each attack, the battle model
-provides IEnemyTargetSelector with a read-only list of the currently living ally Ids.
-RandomEnemyTargetSelector chooses uniformly between those allies and the witch.
+provides context-aware policies with an isolated EnemyTurnSimulation. Gameplay uses
+MctsEnemyTargetSelector to search the remaining original attackers' target choices
+through the end of the current enemy turn. See ../AI/MCTS.md for the horizon,
+configuration, evaluation and tests. Legacy IEnemyTargetSelector implementations
+still receive the living ally Ids; RandomEnemyTargetSelector remains an A/B baseline.
 Null denotes the witch. With no allies, the witch is the only target. Decisions use
 their own random stream so they do not alter the shuffled card sequence.
 
-The selector cannot change creature health or run battle commands through this
-interface. BattleModel validates the returned target and applies the combat rules.
+The selector can simulate commands only on copied tactical state. BattleModel
+validates the returned target and applies the combat rules to the live battle.
 Invalid AI output raises an explicit error rather than damaging a different target.
 A custom selector can be passed to the encounter constructor for repeatable scenarios.
 

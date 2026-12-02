@@ -188,7 +188,7 @@ namespace CardGamePrototype.Battle
             _readOnlyAllies = _allies.AsReadOnly();
             _readOnlyEnemyTurnLog = _enemyTurnLog.AsReadOnly();
             _readOnlyAbilityLog = _abilityLog.AsReadOnly();
-            _enemyTargetSelector = enemyTargetSelector ?? new RandomEnemyTargetSelector(randomSeed);
+            _enemyTargetSelector = enemyTargetSelector ?? new MctsEnemyTargetSelector(randomSeed);
             _nextCreatureId = _enemies.Count + 1;
 
             _readOnlyHand = _hand.AsReadOnly();
@@ -232,52 +232,38 @@ namespace CardGamePrototype.Battle
             _isEffectPreview = true;
         }
 
+        // Enemy search ends before the next hand is drawn. Draw/log side effects are unnecessary for this horizon.
+        internal BattleModel CopyForEnemySimulation()
+        {
+            if (!_isEnemyTurn || _isDrainingAbilities || _abilityQueue.Count != 0)
+                throw new InvalidOperationException("Enemy simulation requires a settled enemy decision boundary.");
+            var copy = new BattleModel(this);
+            copy._isEnemyTurn = true;
+            copy._processedAbilities = _processedAbilities;
+            return copy;
+        }
+
+        internal void ApplyEnemySimulationAttack(int attackerId, int? target)
+        {
+            CreatureState enemy = _enemies.Find(value => value.Id == attackerId && value.IsAlive);
+            if (enemy == null) throw new InvalidOperationException("Missing simulated attacker.");
+            ResolveEnemyAttack(enemy, target);
+        }
+
+        internal void FinishEnemySimulationTurn() => FinishEnemyAttacks();
+
+        private void FinishEnemyAttacks()
+        {
+            foreach (CreatureState enemy in _enemies.ToArray()) enemy.ExpireStatusesAtTurnEnd();
+            RemoveDeadCreaturesAndResolveOutcome();
+        }
+
         /// <summary>Validates the whole sequence before paying once. Selected targets use stable creature Ids.</summary>
         public BattleCommandResult PlayCard(int handIndex, int? targetEnemyId = null, int? targetAllyId = null)
         {
-            if (!IsPlayerTurn)
-            {
-                return Rejected("Дія доступна лише під час вашого ходу в незавершеному бою.");
-            }
-
-            if (handIndex < 0 || handIndex >= _hand.Count)
-            {
-                return Rejected("Такої карти немає в руці.");
-            }
-
+            string error = GetCardPlayError(handIndex, targetEnemyId, targetAllyId);
+            if (error != null) return Rejected(error);
             CardDefinition card = _hand[handIndex];
-            card.Validate();
-            if (card.RequiresEnemyTarget && !_enemies.Exists(enemy => enemy.Id == targetEnemyId && enemy.IsAlive))
-                return Rejected("Оберіть живого ворога для карти.");
-            if (card.RequiresAllyTarget && !_allies.Exists(ally => ally.Id == targetAllyId && ally.IsAlive))
-                return Rejected("Оберіть живу союзну істоту для карти.");
-            if (card.CostResource == CardCostResource.Mana && PlayerMana < card.Cost)
-                return Rejected("Недостатньо мани.");
-            if (card.CostResource == CardCostResource.Health && PlayerHealth < card.Cost)
-                return Rejected("Недостатньо здоров’я.");
-
-            var preview = new BattleModel(this);
-            preview.PayCardCost(card);
-            if (preview.PlayerHealth > 0)
-            {
-                try
-                {
-                    preview.ApplyHealthPaymentPact(card);
-                    string error = preview.ResolveCardEffects(card, targetEnemyId, targetAllyId);
-                    if (error != null)
-                        return Rejected(error);
-                    preview.ApplyPhysicalActionPact(card);
-                }
-                catch (OverflowException)
-                {
-                    return Rejected("Значення характеристик перевищує допустиму межу.");
-                }
-                catch (AbilityChainException)
-                {
-                    return Rejected("Ланцюг здібностей надто довгий. Перевірте циклічні здібності істот.");
-                }
-            }
-
             ResetAbilityResolution();
             PayCardCost(card);
             _hand.RemoveAt(handIndex);
@@ -297,6 +283,61 @@ namespace CardGamePrototype.Battle
             FinishPlayedCard(card);
             RemoveDeadCreaturesAndResolveOutcome();
             return Accepted(card.DisplayName + ": " + card.Description);
+        }
+
+        /// <summary>Runs the same preflight as PlayCard without paying, drawing or consuming random state.</summary>
+        public bool CanPlayCard(int handIndex, int? targetEnemyId, int? targetAllyId, out string reason)
+        {
+            reason = GetCardPlayError(handIndex, targetEnemyId, targetAllyId);
+            return reason == null;
+        }
+
+        private string GetCardPlayError(int handIndex, int? targetEnemyId, int? targetAllyId)
+        {
+            if (!IsPlayerTurn)
+            {
+                return "Дія доступна лише під час вашого ходу в незавершеному бою.";
+            }
+
+            if (handIndex < 0 || handIndex >= _hand.Count)
+            {
+                return "Такої карти немає в руці.";
+            }
+
+            CardDefinition card = _hand[handIndex];
+            card.Validate();
+            if (card.RequiresEnemyTarget && !_enemies.Exists(enemy => enemy.Id == targetEnemyId && enemy.IsAlive))
+                return "Оберіть живого ворога для карти.";
+            if (card.RequiresAllyTarget && !_allies.Exists(ally => ally.Id == targetAllyId && ally.IsAlive))
+                return "Оберіть живу союзну істоту для карти.";
+            if (card.CostResource == CardCostResource.Mana && PlayerMana < card.Cost)
+                return "Недостатньо мани.";
+            if (card.CostResource == CardCostResource.Health && PlayerHealth < card.Cost)
+                return "Недостатньо здоров’я.";
+
+            var preview = new BattleModel(this);
+            preview.PayCardCost(card);
+            if (preview.PlayerHealth > 0)
+            {
+                try
+                {
+                    preview.ApplyHealthPaymentPact(card);
+                    string error = preview.ResolveCardEffects(card, targetEnemyId, targetAllyId);
+                    if (error != null)
+                        return error;
+                    preview.ApplyPhysicalActionPact(card);
+                }
+                catch (OverflowException)
+                {
+                    return "Значення характеристик перевищує допустиму межу.";
+                }
+                catch (AbilityChainException)
+                {
+                    return "Ланцюг здібностей надто довгий. Перевірте циклічні здібності істот.";
+                }
+            }
+
+            return null;
         }
 
         private void PayCardCost(CardDefinition card)
@@ -428,17 +469,38 @@ namespace CardGamePrototype.Battle
         /// </summary>
         public BattleCommandResult AttackWithCreature(int allyId, int targetEnemyId)
         {
+            string error = GetCreatureAttackError(allyId, targetEnemyId);
+            if (error != null) return Rejected(error);
+            CreatureState attacker = _allies.Find(ally => ally.Id == allyId);
+            CreatureState defender = _enemies.Find(enemy => enemy.Id == targetEnemyId);
+            ResetAbilityResolution();
+            int attackDamage = attacker.Attack;
+            int retaliation = defender.Attack;
+            ResolveCreatureAttack(attacker, defender, true);
+            return Accepted(string.Format("{0} → {1}: {2} шкоди, {3} шкоди у відповідь.",
+                attacker.Definition.DisplayName, defender.Definition.DisplayName, attackDamage, retaliation));
+        }
+
+        /// <summary>Checks the same attack and triggered-ability preflight without changing state.</summary>
+        public bool CanAttackWithCreature(int allyId, int targetEnemyId, out string reason)
+        {
+            reason = GetCreatureAttackError(allyId, targetEnemyId);
+            return reason == null;
+        }
+
+        private string GetCreatureAttackError(int allyId, int targetEnemyId)
+        {
             if (!IsPlayerTurn)
-                return Rejected("Бій уже завершено.");
+                return "Бій уже завершено.";
 
             CreatureState attacker = _allies.Find(ally => ally.Id == allyId);
             CreatureState defender = _enemies.Find(enemy => enemy.Id == targetEnemyId);
             if (attacker == null || !attacker.IsAlive)
-                return Rejected("Оберіть живу союзну істоту.");
+                return "Оберіть живу союзну істоту.";
             if (!attacker.CanAttack)
-                return Rejected("Ця істота зможе атакувати наступного ходу.");
+                return "Ця істота зможе атакувати наступного ходу.";
             if (defender == null || !defender.IsAlive)
-                return Rejected("Оберіть живого ворога для атаки.");
+                return "Оберіть живого ворога для атаки.";
 
             try
             {
@@ -446,14 +508,9 @@ namespace CardGamePrototype.Battle
                 preview.ResolveCreatureAttack(preview._allies.Find(ally => ally.Id == allyId),
                     preview._enemies.Find(enemy => enemy.Id == targetEnemyId), true);
             }
-            catch (OverflowException) { return Rejected("Значення характеристик перевищує допустиму межу."); }
-            catch (AbilityChainException) { return Rejected("Перевірте циклічні здібності істот."); }
-            ResetAbilityResolution();
-            int attackDamage = attacker.Attack;
-            int retaliation = defender.Attack;
-            ResolveCreatureAttack(attacker, defender, true);
-            return Accepted(string.Format("{0} → {1}: {2} шкоди, {3} шкоди у відповідь.",
-                attacker.Definition.DisplayName, defender.Definition.DisplayName, attackDamage, retaliation));
+            catch (OverflowException) { return "Значення характеристик перевищує допустиму межу."; }
+            catch (AbilityChainException) { return "Перевірте циклічні здібності істот."; }
+            return null;
         }
 
         private void ResolveCreatureAttack(CreatureState attacker, CreatureState defender, bool attackerIsAlly)
@@ -517,6 +574,16 @@ namespace CardGamePrototype.Battle
             finally { _isDrainingAbilities = false; }
         }
 
+        /// <summary>Concedes an unfinished encounter without resolving attacks or granting rewards.</summary>
+        public BattleCommandResult Surrender()
+        {
+            if (!IsPlayerTurn) return Rejected("Здатися можна лише під час вашого ходу в незавершеному бою.");
+            PlayerHealth = 0;
+            Outcome = BattleOutcome.PlayerLost;
+            _abilityQueue.Clear();
+            return Accepted("Ви здалися. Забіг завершено поразкою.");
+        }
+
         /// <summary>Ends the player turn, resolves the enemy attack, and draws a new hand if alive.</summary>
         public BattleCommandResult EndPlayerTurn()
         {
@@ -537,8 +604,10 @@ namespace CardGamePrototype.Battle
             {
                 foreach (CreatureState enemy in _enemies) enemy.ClearBlock();
                 // Retaliation may remove attackers. Iterate the original turn order safely.
-                foreach (CreatureState enemy in _enemies.ToArray())
+                CreatureState[] turnOrder = _enemies.ToArray();
+                for (int attackerIndex = 0; attackerIndex < turnOrder.Length; attackerIndex++)
                 {
+                    CreatureState enemy = turnOrder[attackerIndex];
                     if (Outcome != BattleOutcome.InProgress)
                         break;
                     if (!enemy.IsAlive)
@@ -547,13 +616,20 @@ namespace CardGamePrototype.Battle
                     var targetIds = new List<int>();
                     foreach (CreatureState ally in _allies)
                         targetIds.Add(ally.Id);
-                    int? targetId = _enemyTargetSelector.SelectTarget(targetIds.AsReadOnly());
+                    int? targetId;
+                    if (_enemyTargetSelector is IEnemyTurnTargetSelector turnSelector)
+                    {
+                        var remaining = new int[turnOrder.Length - attackerIndex];
+                        for (int i = 0; i < remaining.Length; i++) remaining[i] = turnOrder[attackerIndex + i].Id;
+                        var position = new EnemyTurnSimulation(CopyForEnemySimulation(), remaining);
+                        targetId = turnSelector.SelectTarget(position);
+                    }
+                    else targetId = _enemyTargetSelector.SelectTarget(targetIds.AsReadOnly());
                     ResolveEnemyAttack(enemy, targetId);
                 }
                 if (Outcome == BattleOutcome.InProgress)
                 {
-                    foreach (CreatureState enemy in _enemies.ToArray()) enemy.ExpireStatusesAtTurnEnd();
-                    RemoveDeadCreaturesAndResolveOutcome();
+                    FinishEnemyAttacks();
                 }
             }
             finally

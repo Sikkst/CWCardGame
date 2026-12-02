@@ -46,6 +46,23 @@ namespace CardGamePrototype.Cards
         public bool RequiresAllyTarget => HasTarget(CardTarget.SelectedAlly);
         public bool RequiresEnemyTarget => HasTarget(CardTarget.SelectedEnemy);
 
+        /// <summary>Creates an unsaved definition for isolated simulations; never changes catalog assets.</summary>
+        public static CardDefinition CreateRuntime(string id, CardCategory category, ContentRarity rarity,
+            CardCostResource resource, int cost, bool exhausts, CardEffectDefinition[] effects)
+        {
+            var card = CreateInstance<CardDefinition>();
+            card._id = id;
+            card._displayName = "Тестова карта";
+            card._category = category;
+            card._rarity = rarity;
+            card._costResource = resource;
+            card._cost = cost;
+            card._exhausts = exhausts;
+            card._effects = effects == null ? null : (CardEffectDefinition[])effects.Clone();
+            card.Validate();
+            return card;
+        }
+
         private bool HasTarget(CardTarget target)
         {
             foreach (CardEffectDefinition effect in Effects)

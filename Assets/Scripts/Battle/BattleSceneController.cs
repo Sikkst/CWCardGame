@@ -38,6 +38,8 @@ namespace CardGamePrototype.Battle
         private Button _continueButton;
         private Button _endRunButton;
         private Button _cancelTargetButton;
+        private Button _surrenderButton;
+        private GameObject _surrenderOverlay;
         private GameObject _rewardOverlay;
         private bool _rewardClaimed;
         private bool _rewardOfferDisplayed;
@@ -54,6 +56,11 @@ namespace CardGamePrototype.Battle
 
         private void Awake()
         {
+            SceneFailureHandler.Execute(gameObject.scene, Initialize);
+        }
+
+        private void Initialize()
+        {
             _runFlow = FindAnyObjectByType<RunFlowController>();
             if (_runFlow != null && _runFlow.CurrentRun == null) _runFlow = null;
             CurrentRunDeck = _runFlow != null && _runFlow.CurrentRunDeck != null
@@ -61,7 +68,8 @@ namespace CardGamePrototype.Battle
                 : new RunDeck();
             if (_runFlow == null) _standaloneRun = new RunState(CurrentRunDeck);
             _battle = _runFlow != null && _runFlow.CurrentRun != null
-                ? _runFlow.CreateBattle() : new BattleModel(CurrentRunDeck);
+                ? _runFlow.CreateBattle() : new BattleModel(CurrentRunDeck, PrototypeContent.LoadEnemyFormation(),
+                    enemyTargetSelector: PrototypeContent.EnemyAI.CreateSelector());
             CreateInterface();
             RefreshInterface();
             _message.text = "Оберіть карту; за потреби — ціль. Готовою істотою можна атакувати ворога.";
@@ -103,6 +111,19 @@ namespace CardGamePrototype.Battle
                 new Vector2(360f, 78f), EndRun, new Color(0.35f, 0.29f, 0.2f, 1f), 22);
             _continueButton.gameObject.SetActive(false);
             _endRunButton.gameObject.SetActive(false);
+
+            _surrenderButton = CreateButton("Surrender", "ЗДАТИСЯ", _canvasTransform,
+                new Vector2(1f, 0.045f), new Vector2(-200f, 0f), new Vector2(300f, 78f),
+                () => { ClearSelection(); _surrenderOverlay.SetActive(true); _surrenderOverlay.transform.SetAsLastSibling(); },
+                new Color(0.42f, 0.18f, 0.24f), 22);
+            _surrenderOverlay = RuntimeUIFactory.CreatePanel("Surrender Confirmation", _canvasTransform, new Color(0.03f, 0.025f, 0.05f, 0.98f));
+            CreateLabel("ЗДАТИСЯ?\nЦе завершить забіг поразкою. Нагороди за цей бій не буде.", _surrenderOverlay.transform,
+                new Vector2(0.5f, 0.6f), new Vector2(0.5f, 0.6f), Vector2.zero, new Vector2(1300f, 180f), 36, TextAnchor.MiddleCenter);
+            CreateButton("Confirm Surrender", "ТАК, ЗДАТИСЯ", _surrenderOverlay.transform, new Vector2(0.37f, 0.4f), Vector2.zero,
+                new Vector2(400f, 80f), Surrender, new Color(0.42f, 0.18f, 0.24f), 26);
+            CreateButton("Cancel Surrender", "ПРОДОВЖИТИ БІЙ", _surrenderOverlay.transform, new Vector2(0.63f, 0.4f), Vector2.zero,
+                new Vector2(400f, 80f), () => _surrenderOverlay.SetActive(false), new Color(0.2f, 0.32f, 0.4f), 26);
+            _surrenderOverlay.SetActive(false);
 
             CreateRewardOverlay();
 
@@ -275,6 +296,19 @@ namespace CardGamePrototype.Battle
             }
         }
 
+        private void Surrender()
+        {
+            BattleCommandResult result = _battle.Surrender();
+            if (!result.Succeeded) return;
+            ClearSelection();
+            if (_runFlow != null)
+            {
+                _runFlow.CompleteBattle(_battle);
+                _runFlow.EndRun();
+            }
+            else UnityEngine.SceneManagement.SceneManager.LoadScene(RunFlowController.MainMenuScene);
+        }
+
         private void ClaimReward(RewardOption reward)
         {
             if (_battle.Outcome != BattleOutcome.PlayerWon || _rewardClaimed)
@@ -406,6 +440,8 @@ namespace CardGamePrototype.Battle
 
             bool battleInProgress = _battle.Outcome == BattleOutcome.InProgress;
             _endTurnButton.gameObject.SetActive(battleInProgress);
+            _surrenderButton.gameObject.SetActive(battleInProgress);
+            _surrenderButton.interactable = _battle.IsPlayerTurn;
             _continueButton.gameObject.SetActive(_battle.Outcome == BattleOutcome.PlayerWon && _rewardClaimed && _runFlow != null);
             _endRunButton.gameObject.SetActive(_battle.Outcome == BattleOutcome.PlayerLost && _runFlow != null);
             bool showReward = _battle.Outcome == BattleOutcome.PlayerWon && !_rewardClaimed;
@@ -546,7 +582,7 @@ namespace CardGamePrototype.Battle
             image.color = Color.white;
             Button button = buttonObject.GetComponent<Button>();
             button.targetGraphic = image;
-            button.onClick.AddListener(onClick);
+            button.onClick.AddListener(() => SceneFailureHandler.Execute(buttonObject.scene, () => onClick()));
             ColorBlock colors = button.colors;
             colors.normalColor = normalColor;
             colors.highlightedColor = Color.Lerp(normalColor, Color.white, 0.22f);

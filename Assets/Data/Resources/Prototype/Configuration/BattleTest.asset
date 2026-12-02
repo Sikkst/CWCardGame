@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ef3e6ba6c81549ea96d75d49cd7874af, type: 3}
+  m_Name: BattleTest
+  m_EditorClassIdentifier:
+  _startingDeck: {fileID: 11400000, guid: f0666b28f90d4f5dbd18f0a082506e47, type: 2}
+  _encounter: {fileID: 11400000, guid: 27d50770a9f24e7ab1c8c4f16926e3ef, type: 2}
+  _seed: 12345
+  _fullHealth: 1
+  _initialHealth: 30
+  _turnLimit: 30
+  _actionLimit: 500
+  _enemyAI: {fileID: 11400000, guid: 5adc3486958a4764b189d0d3b7ecf64a, type: 2}

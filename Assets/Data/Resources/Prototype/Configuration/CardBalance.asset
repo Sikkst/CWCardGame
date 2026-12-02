@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 54aa74f123e44a4eb43d86fe187d99b0, type: 3}
+  m_Name: CardBalance
+  m_EditorClassIdentifier:
+  _physicalDeck: {fileID: 11400000, guid: f0666b28f90d4f5dbd18f0a082506e47, type: 2}
+  _spellDeck: {fileID: 11400000, guid: be3d7fcbac6443ce8e48a734ee8ae1c9, type: 2}
+  _summonDeck: {fileID: 11400000, guid: d2c2dbbb2b2d4d4cb8530d99462fe8cd, type: 2}
+  _dungeon: {fileID: 11400000, guid: cff98cfe2471488c8b5c187e718d3804, type: 2}
+  _seed: 12345
+  _trainingSeeds: 6
+  _validationSeeds: 12
+  _searchRounds: 8
+  _enemyAI: {fileID: 11400000, guid: 5adc3486958a4764b189d0d3b7ecf64a, type: 2}

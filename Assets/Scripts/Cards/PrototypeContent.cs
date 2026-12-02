@@ -13,6 +13,7 @@ namespace CardGamePrototype.Cards
         public static CardRewardPool RewardPool => Load<CardRewardPool>("Configuration/CardRewards");
         public static CardCatalog Catalog => Load<CardCatalog>("Configuration/CardCatalog");
         public static DungeonDefinition Dungeon => Load<DungeonDefinition>("Configuration/Dungeon");
+        public static CardGamePrototype.AI.EnemyAIConfiguration EnemyAI => Load<CardGamePrototype.AI.EnemyAIConfiguration>("Configuration/EnemyAI");
 
         /// <summary>Default standalone Battle scene uses the first floor's first configured encounter.</summary>
         public static CreatureDefinition[] LoadEnemyFormation()

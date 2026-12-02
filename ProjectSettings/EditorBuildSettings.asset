@@ -14,5 +14,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Battle.unity
     guid: 630ad0fd2035a9245b488f120fbfff71
+  - enabled: 1
+    path: Assets/Scenes/CardBalance.unity
+    guid: 0c846251d6784f81b13e34c020439573
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}

@@ -79,14 +79,16 @@ namespace CardGamePrototype.UI
             rect.sizeDelta = size;
 
             Image image = buttonObject.GetComponent<Image>();
-            image.color = normalColor;
+            // Selectable applies its color block to this image; do not tint it twice.
+            image.color = Color.white;
             Button button = buttonObject.GetComponent<Button>();
             button.targetGraphic = image;
-            button.onClick.AddListener(onClick);
+            button.onClick.AddListener(() => SceneFailureHandler.Execute(buttonObject.scene, () => onClick()));
 
             ColorBlock colors = button.colors;
             colors.normalColor = normalColor;
             colors.highlightedColor = Color.Lerp(normalColor, Color.white, 0.22f);
+            colors.selectedColor = colors.highlightedColor;
             colors.pressedColor = Color.Lerp(normalColor, Color.black, 0.2f);
             colors.disabledColor = new Color(0.2f, 0.22f, 0.25f, 0.75f);
             button.colors = colors;

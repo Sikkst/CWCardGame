@@ -18,6 +18,19 @@ namespace CardGamePrototype.Cards
         public int MaxHealth => _maxHealth;
         public IReadOnlyList<CreatureAbilityDefinition> Abilities => Array.AsReadOnly(_abilities);
 
+        /// <summary>Creates an unsaved creature for isolated simulation cards.</summary>
+        public static CreatureDefinition CreateRuntime(string id, int attack, int health, CreatureAbilityDefinition[] abilities = null)
+        {
+            var creature = CreateInstance<CreatureDefinition>();
+            creature._id = id;
+            creature._displayName = "Тестова істота";
+            creature._attack = attack;
+            creature._maxHealth = health;
+            creature._abilities = abilities == null ? Array.Empty<CreatureAbilityDefinition>() : (CreatureAbilityDefinition[])abilities.Clone();
+            creature.Validate();
+            return creature;
+        }
+
         /// <summary>Checks the static identity and starting statistics of a creature.</summary>
         public void Validate() => Validate(new HashSet<CreatureDefinition>());
 

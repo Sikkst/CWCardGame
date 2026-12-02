@@ -11,6 +11,11 @@ namespace CardGamePrototype.Dungeon
     {
         private void Awake()
         {
+            SceneFailureHandler.Execute(gameObject.scene, Initialize);
+        }
+
+        private void Initialize()
+        {
             RunFlowController runFlow = FindAnyObjectByType<RunFlowController>();
             RunState run = runFlow != null ? runFlow.CurrentRun : null;
             DungeonProgress dungeon = run?.Dungeon;

@@ -231,6 +231,7 @@ namespace CardGamePrototype.Core
             EncounterDefinition encounter = CurrentRun.Dungeon.CurrentRoom.Encounter;
             if (encounter == null) throw new InvalidOperationException("Combat room has no configured encounter.");
             _activeBattle = new BattleModel(CurrentRun.Deck, encounter.CreateFormation(),
+                enemyTargetSelector: PrototypeContent.EnemyAI.CreateSelector(),
                 playerHealth: CurrentRun.Health, playerMaxHealth: CurrentRun.MaxHealth,
                 alliedCreatureDamageBonus: CurrentRun.AlliedCreatureDamageBonus,
                 physicalActionBlockBonus: CurrentRun.PhysicalActionBlockBonus,
@@ -323,6 +324,14 @@ namespace CardGamePrototype.Core
         /// <summary>Ends the current run and returns to the main menu.</summary>
         public void EndRun()
         {
+            AbortRunAfterError();
+            Destroy(gameObject);
+            SceneManager.LoadScene(MainMenuScene);
+        }
+
+        /// <summary>Discards an unsafe run immediately, without completing its room or granting any reward.</summary>
+        public void AbortRunAfterError()
+        {
             CurrentRun = null;
             ActiveStartingDeck = null;
             _activeBattle = null;
@@ -332,8 +341,11 @@ namespace CardGamePrototype.Core
             LastEventResult = string.Empty;
             CurrentShop = null;
             LastShopMessage = string.Empty;
-            Destroy(gameObject);
-            SceneManager.LoadScene(MainMenuScene);
+            _battleResultRecorded = false;
+            _rewardResolved = false;
+            _activeRewardPool = null;
+            EncounterNumber = 0;
+            LastRewardName = string.Empty;
         }
     }
 }
