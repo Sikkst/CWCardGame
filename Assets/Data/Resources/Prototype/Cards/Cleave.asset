@@ -15,6 +15,8 @@ MonoBehaviour:
   _id: cleave
   _displayName: "Розсічення"
   _description: "Завдає 10 шкоди ворогу."
+  _artwork: {fileID: 2800000, guid: 33e26778b404adc4aa422ec8a30a5bd1, type: 3}
+  _artworkFocus: {x: 0.5, y: 0.6}
   _category: 0
   _rarity: 1
   _costResource: 0

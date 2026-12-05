@@ -14,6 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   _id: candle_attendant
   _displayName: "Свічник-служитель"
+  _artwork: {fileID: 2800000, guid: 388bfdc5f981a1c4db1a13495ca88918, type: 3}
+  _artworkFocus: {x: 0.5, y: 0.65}
   _attack: 0
   _maxHealth: 4
   _abilities: []

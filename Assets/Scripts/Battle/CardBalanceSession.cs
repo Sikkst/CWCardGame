@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using System.Globalization;
 using CardGamePrototype.Cards;
 using CardGamePrototype.Decks;
 using CardGamePrototype.Dungeon;
@@ -22,6 +23,11 @@ namespace CardGamePrototype.Battle
         public string Report { get; private set; } = "";
         public int BattlesRun { get; private set; }
         public bool MeetsTestCriteria { get; private set; }
+        public string Conclusion { get; private set; } = "";
+        public string[] FailureReasons { get; private set; } = Array.Empty<string>();
+        public string SearchStopReason { get; private set; } = "";
+        public int CandidatesEvaluated { get; private set; }
+        public int InitialCardBattles { get; private set; }
         public double InitialDeviation { get; private set; }
         public double TrainingDeviation { get; private set; }
         public double ValidationDeviation { get; private set; }
@@ -41,6 +47,9 @@ namespace CardGamePrototype.Battle
                 Seed = _configuration.Seed, TrainingSeeds = _configuration.TrainingSeeds,
                 ValidationSeeds = _configuration.ValidationSeeds, SearchRounds = _configuration.SearchRounds,
                 Original = _original.Copy(), Recommendation = Recommendation.Copy(), BattlesRun = BattlesRun,
+                AlgorithmRevision = 2, CandidateBudget = _configuration.CandidateBudget,
+                CandidatesEvaluated = CandidatesEvaluated, Conclusion = Conclusion,
+                FailureReasons = (string[])FailureReasons.Clone(), SearchStopReason = SearchStopReason,
                 MeetsTestCriteria = MeetsTestCriteria, InitialDeviation = InitialDeviation,
                 TrainingDeviation = TrainingDeviation, ValidationDeviation = ValidationDeviation, Report = Report
             };
@@ -63,71 +72,144 @@ namespace CardGamePrototype.Battle
             if (BattlesRun != 0) throw new InvalidOperationException("A balance session can run only once.");
             var baseline = new Measurements(_encounters.Count * 2);
             foreach (var step in Measure(null, baseline, false, "Еталонна колода")) yield return step;
-            CardBalanceCandidate best = _original.Copy();
-            var bestResults = new Measurements(_encounters.Count * 2);
-            foreach (var step in Measure(best, bestResults, false, "Початкова карта")) yield return step;
-            double initialScore = Distance(baseline, bestResults);
-            InitialDeviation = initialScore;
-            double bestScore = initialScore;
-            string originalMetrics = bestResults.Summary;
-            var visited = new HashSet<string>(StringComparer.Ordinal) { best.ToString() };
-            for (int round = 0; round < _configuration.SearchRounds && bestScore > 0.25; round++)
+            var trials = new List<Trial>();
+            var visited = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var candidate in _original.StartingPoints(_deck))
             {
-                CardBalanceCandidate next = best;
-                Measurements nextResults = bestResults;
-                double nextScore = bestScore;
-                foreach (var neighbour in best.Neighbours())
-                {
-                    if (!visited.Add(neighbour.ToString())) continue;
-                    var results = new Measurements(_encounters.Count * 2);
-                    foreach (var step in Measure(neighbour, results, false, "Пошук, крок " + (round + 1))) yield return step;
-                    double score = Distance(baseline, results);
-                    // Strict improvement and stable enumeration make equal-score choices reproducible.
-                    if (score + 0.000001 < nextScore)
-                    { next = neighbour; nextResults = results; nextScore = score; }
-                }
-                if (ReferenceEquals(next, best)) break;
-                best = next; bestResults = nextResults; bestScore = nextScore;
-                _history.Append("Крок ").Append(round + 1).Append(": ").Append(best).Append("; відхилення ")
-                    .AppendLine(bestScore.ToString("F3", System.Globalization.CultureInfo.InvariantCulture));
+                if (!visited.Add(candidate.ToString())) continue;
+                var trial = new Trial(candidate, trials.Count, _encounters.Count * 2);
+                foreach (var step in Evaluate(trial, baseline, "Старт " + (trials.Count + 1))) yield return step;
+                trials.Add(trial);
+                _history.Append("Старт ").Append(trials.Count).Append(": ").Append(candidate)
+                    .Append("; відхилення ").AppendLine(Format(trial.Deviation));
+                if (trials.Count == 3) break;
             }
+            Trial original = trials[0];
+            InitialDeviation = original.Deviation; InitialCardBattles = original.Results.BattlesWithCard;
+            var expanded = new HashSet<string>(StringComparer.Ordinal);
+            SearchStopReason = "Досягнуто ліміту кроків пошуку.";
+            for (int round = 0; round < _configuration.SearchRounds && trials.Count < _configuration.CandidateBudget; round++)
+            {
+                trials.Sort(CompareTrials);
+                var frontier = new List<Trial>();
+                foreach (Trial trial in trials)
+                {
+                    if (expanded.Contains(trial.Candidate.ToString())) continue;
+                    frontier.Add(trial);
+                    if (frontier.Count == 2) break;
+                }
+                if (frontier.Count == 0) { SearchStopReason = "Усі доступні напрямки перевірено."; break; }
+                foreach (Trial parent in frontier)
+                {
+                    expanded.Add(parent.Candidate.ToString());
+                    foreach (var candidate in parent.Candidate.Neighbours())
+                    {
+                        if (trials.Count >= _configuration.CandidateBudget) break;
+                        if (!visited.Add(candidate.ToString())) continue;
+                        var trial = new Trial(candidate, trials.Count, _encounters.Count * 2);
+                        foreach (var step in Evaluate(trial, baseline, "Пошук, крок " + (round + 1))) yield return step;
+                        trials.Add(trial);
+                    }
+                }
+                trials.Sort(CompareTrials);
+                _history.Append("Крок ").Append(round + 1).Append(": ").Append(trials[0].Candidate)
+                    .Append("; відхилення ").AppendLine(Format(trials[0].Deviation));
+            }
+            if (trials.Count >= _configuration.CandidateBudget) SearchStopReason = "Вичерпано бюджет кандидатів.";
+            trials.Sort(CompareTrials); Trial best = trials[0];
+            CandidatesEvaluated = trials.Count;
+            // The selected candidate is frozen before either holdout batch is measured.
             var validationBaseline = new Measurements(_encounters.Count * 2);
-            foreach (var step in Measure(null, validationBaseline, true, "Перевірка: еталон")) yield return step;
+            foreach (var step in Measure(null, validationBaseline, true, "Незалежна перевірка: еталон")) yield return step;
             var validation = new Measurements(_encounters.Count * 2);
-            foreach (var step in Measure(best, validation, true, "Перевірка: результат")) yield return step;
-            double validationScore = Distance(validationBaseline, validation);
-            TrainingDeviation = bestScore;
-            ValidationDeviation = validationScore;
-            bool exposed = bestResults.BattlesWithCard >= Math.Max(3, (bestResults.Count + 9) / 10)
-                && validation.BattlesWithCard >= Math.Max(3, (validation.Count + 9) / 10);
-            MeetsTestCriteria = bestScore <= DeviationTolerance && validationScore <= DeviationTolerance && exposed;
-            Recommendation = best.Copy();
+            foreach (var step in Measure(best.Candidate, validation, true, "Незалежна перевірка: результат")) yield return step;
+            TrainingDeviation = best.Deviation; ValidationDeviation = Distance(validationBaseline, validation);
+            var reasons = new List<string>();
+            if (!Exposed(best.Results) || !Exposed(validation))
+                reasons.Add("Недостатньо розіграшів карти: навчання " + best.Results.BattlesWithCard + "/" + RequiredExposure(best.Results)
+                    + ", незалежна перевірка " + validation.BattlesWithCard + "/" + RequiredExposure(validation) + " (факт/мінімум).");
+            if (TrainingDeviation > DeviationTolerance)
+                reasons.Add("Навчальне відхилення " + Format(TrainingDeviation) + " перевищує поріг " + Format(DeviationTolerance) + ".");
+            if (ValidationDeviation > DeviationTolerance)
+                reasons.Add("Незалежне відхилення " + Format(ValidationDeviation) + " перевищує поріг " + Format(DeviationTolerance) + ".");
+            FailureReasons = reasons.ToArray(); MeetsTestCriteria = reasons.Count == 0;
+            Conclusion = MeetsTestCriteria ? "Кандидат відповідає тестовому критерію."
+                : !Exposed(best.Results) || !Exposed(validation) ? "Недостатньо даних про розігрування карти."
+                : TrainingDeviation <= DeviationTolerance ? "Результат пошуку не пройшов незалежну перевірку."
+                : "Пошук не досяг тестового критерію.";
+            Recommendation = best.Candidate.Copy();
             var text = new StringBuilder();
-            text.AppendLine(MeetsTestCriteria ? "Кандидат відповідає тестовому критерію." : "Баланс не підтверджено. Потрібна ручна перевірка / ширша вибірка.")
+            text.AppendLine(Conclusion);
+            foreach (string reason in FailureReasons) text.Append("• ").AppendLine(reason);
+            text.Append("Зупинка пошуку: ").AppendLine(SearchStopReason)
+                .Append("Перевірено варіантів: ").Append(CandidatesEvaluated).Append("/").AppendLine(_configuration.CandidateBudget.ToString())
                 .Append("Колода: ").AppendLine(_deck.DisplayName)
                 .Append("ШІ ворогів: ").AppendLine(_configuration.EnemyAI != null ? _configuration.EnemyAI.ToString() : "Random (legacy)")
                 .AppendLine("До колоди додано одну карту; початкові карти та пакт збережено.")
-                .Append("Початково: ").AppendLine(_original.ToString()).Append("Рекомендація: ").AppendLine(best.ToString())
+                .Append("Початково: ").AppendLine(_original.ToString()).Append("Найкращий знайдений варіант: ").AppendLine(Recommendation.ToString())
                 .Append("Зерно: ").Append(_configuration.Seed).Append("; зіткнень: ").Append(_encounters.Count)
                 .Append("; навчальних зерен: ").Append(_configuration.TrainingSeeds)
-                .Append("; окремих перевірочних: ").AppendLine(_configuration.ValidationSeeds.ToString())
+                .Append("; незалежних: ").AppendLine(_configuration.ValidationSeeds.ToString())
                 .AppendLine("НАВЧАЛЬНА ВИБІРКА").Append("Еталон: ").AppendLine(baseline.Summary)
-                .Append("Початкова карта: ").AppendLine(originalMetrics).Append("Після пошуку: ").AppendLine(bestResults.Summary)
-                .Append("Відхилення до / після: ").Append(initialScore.ToString("F3")).Append(" / ").AppendLine(bestScore.ToString("F3"))
-                .AppendLine("НЕЗАЛЕЖНІ ЗЕРНА").Append("Еталон: ").AppendLine(validationBaseline.Summary)
-                .Append("Рекомендація: ").AppendLine(validation.Summary).Append("Відхилення: ").AppendLine(validationScore.ToString("F3"))
-                .AppendLine("Критерій: середньоквадратичне нормоване відхилення ≤ 0,35 на обох вибірках; карта зіграна щонайменше у 10% боїв (мінімум 3).")
-                .AppendLine("Масштаби за кожним зіткненням: 5 в.п. перемог, 10% максимального HP, 0,75 штрафного ходу. Поразка має 30 штрафних ходів.")
+                .Append("Початкова карта: ").AppendLine(original.Results.Summary).Append("Після пошуку: ").AppendLine(best.Results.Summary)
+                .Append("Відхилення до / після: ").Append(Format(InitialDeviation)).Append(" / ").AppendLine(Format(TrainingDeviation))
+                .AppendLine("НЕЗАЛЕЖНА ПЕРЕВІРКА").Append("Еталон: ").AppendLine(validationBaseline.Summary)
+                .Append("Кандидат: ").AppendLine(validation.Summary).Append("Відхилення: ").AppendLine(Format(ValidationDeviation))
+                .AppendLine("НАЙБІЛЬШІ РОЗБІЖНОСТІ НА НЕЗАЛЕЖНИХ ЗЕРНАХ");
+            var groups = new List<int>();
+            for (int i = 0; i < validation.Groups.Length; i++) groups.Add(i);
+            groups.Sort((a, b) => {
+                int result = GroupDistance(validationBaseline.Groups[b], validation.Groups[b]).CompareTo(GroupDistance(validationBaseline.Groups[a], validation.Groups[a]));
+                return result != 0 ? result : a.CompareTo(b);
+            });
+            for (int i = 0; i < Math.Min(3, groups.Count); i++) AppendGroup(text, groups[i], validationBaseline, validation);
+            text.AppendLine("Критерій: нормоване RMS-відхилення ≤ 0,35 на обох вибірках; карту розіграно щонайменше у 10% боїв (мінімум 3).")
+                .AppendLine("Масштаби: 5 в.п. перемог, 10% максимального HP, 0,75 штрафного ходу. Поразка має 30 штрафних ходів.")
+                .AppendLine("До трьох різних стартів; два напрямки пошуку; кожен варіант обчислюється один раз. Важлива достатня частота розіграшу.")
                 .AppendLine("Рідкість зберігається; окремої цільової сили за рідкістю поки немає.")
-                .AppendLine("Кожне зіткнення тестується у звичайному вигляді та з потрійним HP ворогів, щоб виявляти силу карт у довших боях. Це тестові копії, не зміна гри.")
-                .AppendLine("Це локальний пошук і оцінка поточної простої політики гравця, не гарантія глобального балансу. Здібності, масові ефекти та синергії інших колод тут не оцінюються.")
-                .Append("Виконано боїв: ").AppendLine(BattlesRun.ToString()).Append(_history);
-            for (int i = 0; i < validation.Groups.Length; i++)
-                text.Append(_encounters[i / 2].Id).Append(i % 2 == 0 ? " [звичайний]" : " [HP ×3]")
-                    .Append(": еталон ").Append(validationBaseline.Groups[i].Summary)
-                    .Append("; кандидат ").AppendLine(validation.Groups[i].Summary);
-            Report = text.ToString();
-            Progress = "Завершено";
+                .AppendLine("Кожне зіткнення перевіряється у звичайному вигляді та на тестовій копії з HP ворогів ×3.")
+                .AppendLine("Незалежні результати не впливають на вибір характеристик. Поріг не є статистичним довірчим інтервалом.")
+                .AppendLine("Це оцінка простої політики гравця, не гарантія глобального балансу. Синергії інших колод і нові здібності не оцінюються.")
+                .Append("Виконано боїв: ").AppendLine(BattlesRun.ToString()).Append(_history).AppendLine("УСІ НЕЗАЛЕЖНІ СЦЕНАРІЇ");
+            for (int i = 0; i < validation.Groups.Length; i++) AppendGroup(text, i, validationBaseline, validation);
+            Report = text.ToString(); Progress = Conclusion;
+        }
+
+        private IEnumerable<object> Evaluate(Trial trial, Measurements baseline, string stage)
+        {
+            foreach (var step in Measure(trial.Candidate, trial.Results, false, stage)) yield return step;
+            trial.Deviation = Distance(baseline, trial.Results);
+        }
+        private static int RequiredExposure(Measurements results) => Math.Max(3, (results.Count + 9) / 10);
+        private static bool Exposed(Measurements results) => results.BattlesWithCard >= RequiredExposure(results);
+        private static int CompareTrials(Trial a, Trial b)
+        {
+            int result = Exposed(b.Results).CompareTo(Exposed(a.Results));
+            if (result == 0 && !Exposed(a.Results)) result = b.Results.BattlesWithCard.CompareTo(a.Results.BattlesWithCard);
+            if (result == 0) result = a.Deviation.CompareTo(b.Deviation);
+            return result != 0 ? result : a.Order.CompareTo(b.Order);
+        }
+        private static string Format(double value) => value.ToString("F3", CultureInfo.InvariantCulture);
+        private static double GroupDistance(Aggregate a, Aggregate b)
+        {
+            double wins = (a.WinRate - b.WinRate) / .05, health = (a.Health - b.Health) / .10, turns = (a.Turns - b.Turns) / .75;
+            return Math.Sqrt((wins * wins + health * health + turns * turns) / 3);
+        }
+        private void AppendGroup(StringBuilder text, int index, Measurements baseline, Measurements candidate)
+        {
+            text.Append(_encounters[index / 2].Id).Append(index % 2 == 0 ? " [звичайний]" : " [HP ×3]")
+                .Append("; відхилення ").Append(Format(GroupDistance(baseline.Groups[index], candidate.Groups[index])))
+                .Append(": еталон ").Append(baseline.Groups[index].Summary)
+                .Append("; кандидат ").AppendLine(candidate.Groups[index].Summary);
+        }
+        private sealed class Trial
+        {
+            public readonly CardBalanceCandidate Candidate;
+            public readonly Measurements Results;
+            public readonly int Order;
+            public double Deviation;
+            public Trial(CardBalanceCandidate candidate, int order, int groups)
+            { Candidate = candidate; Order = order; Results = new Measurements(groups); }
         }
 
         private IEnumerable<object> Measure(CardBalanceCandidate candidate, Measurements results, bool validation, string stage)

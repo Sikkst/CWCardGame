@@ -17,7 +17,8 @@ MonoBehaviour:
   _summonDeck: {fileID: 11400000, guid: d2c2dbbb2b2d4d4cb8530d99462fe8cd, type: 2}
   _dungeon: {fileID: 11400000, guid: cff98cfe2471488c8b5c187e718d3804, type: 2}
   _seed: 12345
-  _trainingSeeds: 6
-  _validationSeeds: 12
+  _trainingSeeds: 18
+  _validationSeeds: 30
   _searchRounds: 8
+  _candidateBudget: 80
   _enemyAI: {fileID: 11400000, guid: 5adc3486958a4764b189d0d3b7ecf64a, type: 2}

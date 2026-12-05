@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using CardGamePrototype.Cards;
+using CardGamePrototype.Decks;
 
 namespace CardGamePrototype.Battle
 {
@@ -71,6 +72,52 @@ namespace CardGamePrototype.Battle
                         if (next == value || !values.Add(next)) continue;
                         var copy = Copy(); copy.Set(field, next); yield return copy;
                     }
+            }
+        }
+
+        /// <summary>Independent anchors preserve the original effect shape, rarity, payment and exhaustion.</summary>
+        public IEnumerable<CardBalanceCandidate> StartingPoints(StartingDeckDefinition deck)
+        {
+            yield return Copy();
+            foreach (var entry in deck.Cards)
+            {
+                CardDefinition card = entry.Card;
+                if (card.Category != Category || card.CostResource != Resource) continue;
+                var anchor = Copy(); anchor.Cost = card.Cost;
+                if (Category == CardCategory.Summon)
+                {
+                    if (card.Effects.Count != 1 || card.Effects[0].Effect != CardEffect.Summon || card.Effects[0].Creature == null) continue;
+                    anchor.Attack = card.Effects[0].Creature.Attack; anchor.Health = card.Effects[0].Creature.MaxHealth;
+                }
+                else
+                {
+                    anchor.Damage = anchor.Block = anchor.Healing = 0;
+                    bool supported = true;
+                    foreach (var effect in card.Effects)
+                    {
+                        if (effect.Effect == CardEffect.Damage && effect.Target == CardTarget.SelectedEnemy) anchor.Damage += effect.Amount;
+                        else if (effect.Effect == CardEffect.Block && effect.Target == CardTarget.Witch) anchor.Block += effect.Amount;
+                        else if (effect.Effect == CardEffect.Heal && effect.Target == CardTarget.Witch) anchor.Healing += effect.Amount;
+                        else supported = false;
+                    }
+                    if (!supported || (Damage == 0) != (anchor.Damage == 0) || (Block == 0) != (anchor.Block == 0)
+                        || (Healing == 0) != (anchor.Healing == 0)) continue;
+                }
+                // A game asset may legally exceed the narrower limits of this numeric editor.
+                if (anchor.Cost < 0 || anchor.Cost > MaximumCost || anchor.Damage > 50 || anchor.Block > 50
+                    || anchor.Healing > 50 || anchor.Attack > 30 || anchor.Health > 50) continue;
+                anchor.Validate(); yield return anchor;
+            }
+            foreach (double scale in new[] { .5, 1.5 })
+            {
+                var anchor = Copy(); anchor.Cost = Math.Max(0, Math.Min(MaximumCost, Cost + (scale < 1 ? -1 : 1)));
+                for (int field = Category == CardCategory.Summon ? 4 : 1; field <= (Category == CardCategory.Summon ? 5 : 3); field++)
+                {
+                    int value = Get(field);
+                    if (value == 0) continue;
+                    anchor.Set(field, Math.Max(1, Math.Min(field == 4 ? 30 : 50, (int)Math.Round(value * scale))));
+                }
+                anchor.Validate(); yield return anchor;
             }
         }
 

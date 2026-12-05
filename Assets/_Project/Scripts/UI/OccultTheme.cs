@@ -15,6 +15,7 @@ namespace CardGamePrototype.UI
         /// <summary>Adds an inset, non-interactive frame without affecting layout or raycasts.</summary>
         public static void Frame(RectTransform parent, Color color, float inset = 0f)
         {
+            if (BattleFrameStyle.AppliesTo(parent)) { BattleFrameStyle.Frame(parent, color, inset); return; }
             Edge(parent, "Top Border", color, new Vector2(0, 1), Vector2.one,
                 new Vector2(inset, -inset - 2), new Vector2(-inset, -inset));
             Edge(parent, "Bottom Border", color, Vector2.zero, new Vector2(1, 0),

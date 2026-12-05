@@ -43,6 +43,18 @@ namespace CardGamePrototype.Battle
         public const int ManaLimit = 10;
         public const int MaxCreaturesPerSide = 7;
         public const int StartingHandSize = 5;
+        private readonly List<BattleFeedbackEvent> _feedback = new List<BattleFeedbackEvent>();
+        /// <summary>Opt-in observations for presentation. Search/preflight copies never inherit this setting.</summary>
+        public bool RecordFeedback { get; set; }
+        public IReadOnlyList<BattleFeedbackEvent> Feedback => _feedback.AsReadOnly();
+
+        private void Observe(BattleFeedbackKind kind, int source = 0, int target = 0,
+            CreatureState creature = null, bool isAlly = false, int health = 0, int block = 0,
+            int amount = 0, CardDefinition card = null)
+        {
+            if (RecordFeedback && !_isEffectPreview)
+                _feedback.Add(new BattleFeedbackEvent(kind, source, target, creature, isAlly, health, block, amount, card));
+        }
 
         private readonly List<CardDefinition> _drawPile = new List<CardDefinition>();
         private readonly List<CardDefinition> _hand = new List<CardDefinition>();
@@ -261,9 +273,11 @@ namespace CardGamePrototype.Battle
         /// <summary>Validates the whole sequence before paying once. Selected targets use stable creature Ids.</summary>
         public BattleCommandResult PlayCard(int handIndex, int? targetEnemyId = null, int? targetAllyId = null)
         {
+            _feedback.Clear();
             string error = GetCardPlayError(handIndex, targetEnemyId, targetAllyId);
             if (error != null) return Rejected(error);
             CardDefinition card = _hand[handIndex];
+            Observe(BattleFeedbackKind.CardPlayed, card: card);
             ResetAbilityResolution();
             PayCardCost(card);
             _hand.RemoveAt(handIndex);
@@ -343,7 +357,11 @@ namespace CardGamePrototype.Battle
         private void PayCardCost(CardDefinition card)
         {
             if (card.CostResource == CardCostResource.Mana) PlayerMana -= card.Cost;
-            else PlayerHealth -= card.Cost;
+            else
+            {
+                PlayerHealth -= card.Cost;
+                Observe(BattleFeedbackKind.Damage, health: -card.Cost);
+            }
         }
 
         private void FinishPlayedCard(CardDefinition card)
@@ -363,7 +381,10 @@ namespace CardGamePrototype.Battle
         private void ApplyPhysicalActionPact(CardDefinition card)
         {
             if (PlayerHealth > 0 && card.Category == CardCategory.PhysicalAction)
+            {
                 PlayerBlock = checked(PlayerBlock + _physicalActionBlockBonus);
+                if (_physicalActionBlockBonus > 0) Observe(BattleFeedbackKind.Block, block: _physicalActionBlockBonus);
+            }
         }
 
         private string ResolveCardEffects(CardDefinition card, int? enemyId, int? allyId)
@@ -387,6 +408,7 @@ namespace CardGamePrototype.Battle
                     {
                         var creature = new CreatureState(_nextCreatureId++, effect.Creature, summonAllies ? _alliedCreatureDamageBonus : 0);
                         board.Add(creature);
+                        Observe(BattleFeedbackKind.Summon, target: creature.Id, creature: creature, isAlly: summonAllies);
                         QueueAbilities(creature, summonAllies, CreatureTrigger.OnSummon);
                     }
                 }
@@ -443,16 +465,21 @@ namespace CardGamePrototype.Battle
 
         private void ApplyEffectToWitch(CardEffectDefinition effect)
         {
+            int oldHealth = PlayerHealth, oldBlock = PlayerBlock;
             switch (effect.Effect)
             {
                 case CardEffect.Damage: ApplyPlayerDamage(effect.Amount); break;
                 case CardEffect.Heal: PlayerHealth = (int)Math.Min((long)PlayerHealth + effect.Amount, PlayerMaxHealth); break;
                 case CardEffect.Block: PlayerBlock = checked(PlayerBlock + effect.Amount); break;
             }
+            if (effect.Effect != CardEffect.Damage && (oldHealth != PlayerHealth || oldBlock != PlayerBlock))
+                Observe(effect.Effect == CardEffect.Heal ? BattleFeedbackKind.Heal : BattleFeedbackKind.Block,
+                    health: PlayerHealth - oldHealth, block: PlayerBlock - oldBlock);
         }
 
-        private static void ApplyEffectToCreature(CardEffectDefinition effect, CreatureState creature)
+        private void ApplyEffectToCreature(CardEffectDefinition effect, CreatureState creature)
         {
+            int oldHealth = creature.Health, oldBlock = creature.Block;
             switch (effect.Effect)
             {
                 case CardEffect.Damage: creature.TakeDamage(effect.Amount); break;
@@ -461,6 +488,11 @@ namespace CardGamePrototype.Battle
                 case CardEffect.ModifyStats: creature.ModifyStats(effect.AttackChange, effect.HealthChange); break;
                 case CardEffect.ApplyStatus: creature.ApplyStatus(effect.Status); break;
             }
+            var kind = effect.Effect == CardEffect.Damage ? BattleFeedbackKind.Damage
+                : effect.Effect == CardEffect.Heal ? BattleFeedbackKind.Heal
+                : effect.Effect == CardEffect.Block ? BattleFeedbackKind.Block : BattleFeedbackKind.Stats;
+            Observe(kind, target: creature.Id, creature: creature, isAlly: _allies.Contains(creature),
+                health: creature.Health - oldHealth, block: creature.Block - oldBlock);
         }
 
         /// <summary>
@@ -469,6 +501,7 @@ namespace CardGamePrototype.Battle
         /// </summary>
         public BattleCommandResult AttackWithCreature(int allyId, int targetEnemyId)
         {
+            _feedback.Clear();
             string error = GetCreatureAttackError(allyId, targetEnemyId);
             if (error != null) return Rejected(error);
             CreatureState attacker = _allies.Find(ally => ally.Id == allyId);
@@ -515,9 +548,16 @@ namespace CardGamePrototype.Battle
 
         private void ResolveCreatureAttack(CreatureState attacker, CreatureState defender, bool attackerIsAlly)
         {
+            Observe(BattleFeedbackKind.Attack, source: attacker.Id, target: defender.Id);
+            int attackerHealth = attacker.Health, attackerBlock = attacker.Block;
+            int defenderHealth = defender.Health, defenderBlock = defender.Block;
             attacker.Exhaust();
             defender.TakeDamage(attacker.Attack);
             attacker.TakeDamage(defender.Attack);
+            Observe(BattleFeedbackKind.Damage, target: defender.Id, creature: defender, isAlly: !attackerIsAlly,
+                health: defender.Health - defenderHealth, block: defender.Block - defenderBlock);
+            Observe(BattleFeedbackKind.Damage, target: attacker.Id, creature: attacker, isAlly: attackerIsAlly,
+                health: attacker.Health - attackerHealth, block: attacker.Block - attackerBlock);
             QueueAbilities(attacker, attackerIsAlly, CreatureTrigger.OnAttack, defender);
             RemoveDeadCreaturesAndResolveOutcome();
         }
@@ -528,6 +568,8 @@ namespace CardGamePrototype.Battle
             List<CreatureState> deadEnemies = _enemies.FindAll(enemy => !enemy.IsAlive);
             _allies.RemoveAll(ally => !ally.IsAlive);
             _enemies.RemoveAll(enemy => !enemy.IsAlive);
+            foreach (CreatureState creature in deadAllies) Observe(BattleFeedbackKind.Death, target: creature.Id, creature: creature, isAlly: true);
+            foreach (CreatureState creature in deadEnemies) Observe(BattleFeedbackKind.Death, target: creature.Id, creature: creature);
             foreach (CreatureState creature in deadAllies) QueueAbilities(creature, true, CreatureTrigger.OnDeath);
             foreach (CreatureState creature in deadEnemies) QueueAbilities(creature, false, CreatureTrigger.OnDeath);
             DrainAbilities();
@@ -577,6 +619,7 @@ namespace CardGamePrototype.Battle
         /// <summary>Concedes an unfinished encounter without resolving attacks or granting rewards.</summary>
         public BattleCommandResult Surrender()
         {
+            _feedback.Clear();
             if (!IsPlayerTurn) return Rejected("Здатися можна лише під час вашого ходу в незавершеному бою.");
             PlayerHealth = 0;
             Outcome = BattleOutcome.PlayerLost;
@@ -587,6 +630,7 @@ namespace CardGamePrototype.Battle
         /// <summary>Ends the player turn, resolves the enemy attack, and draws a new hand if alive.</summary>
         public BattleCommandResult EndPlayerTurn()
         {
+            _feedback.Clear();
             if (!IsPlayerTurn)
             {
                 return Rejected("Дія доступна лише під час вашого ходу в незавершеному бою.");
@@ -675,6 +719,7 @@ namespace CardGamePrototype.Battle
             }
             else
             {
+                Observe(BattleFeedbackKind.Attack, source: enemy.Id);
                 int oldHealth = PlayerHealth;
                 int oldBlock = PlayerBlock;
                 ApplyPlayerDamage(enemy.Attack);
@@ -708,11 +753,13 @@ namespace CardGamePrototype.Battle
                 drawnCards++;
             }
 
+            if (drawnCards > 0) Observe(BattleFeedbackKind.Draw, amount: drawnCards);
             return drawnCards;
         }
 
         private void DiscardHand()
         {
+            if (_hand.Count > 0) Observe(BattleFeedbackKind.Discard, amount: _hand.Count);
             _discardPile.AddRange(_hand);
             _hand.Clear();
         }
@@ -730,6 +777,7 @@ namespace CardGamePrototype.Battle
 
         private void ApplyPlayerDamage(int damage)
         {
+            int oldHealth = PlayerHealth, oldBlock = PlayerBlock;
             int absorbedDamage = damage < PlayerBlock ? damage : PlayerBlock;
             PlayerBlock -= absorbedDamage;
             int healthDamage = damage - absorbedDamage;
@@ -738,6 +786,7 @@ namespace CardGamePrototype.Battle
             {
                 PlayerHealth = 0;
             }
+            Observe(BattleFeedbackKind.Damage, health: PlayerHealth - oldHealth, block: PlayerBlock - oldBlock);
         }
 
         private static BattleCommandResult Accepted(string message)

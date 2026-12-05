@@ -14,6 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   _id: root_pilgrim
   _displayName: "Кореневий прочанин"
+  _artwork: {fileID: 2800000, guid: 0d01c448791693a4cad21f664c33c0a3, type: 3}
+  _artworkFocus: {x: 0.5, y: 0.65}
   _attack: 1
   _maxHealth: 12
   _abilities: []

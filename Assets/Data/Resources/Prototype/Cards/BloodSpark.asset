@@ -15,6 +15,8 @@ MonoBehaviour:
   _id: blood_spark
   _displayName: "Кривава іскра"
   _description: "Завдає 8 шкоди ворогу."
+  _artwork: {fileID: 2800000, guid: 23ed0881e8b853548a1e327d72acb374, type: 3}
+  _artworkFocus: {x: 0.5, y: 0.6}
   _category: 1
   _rarity: 1
   _costResource: 1

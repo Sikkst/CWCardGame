@@ -14,6 +14,12 @@ namespace CardGamePrototype.Battle
         public string DeckId;
         public string[] EncounterIds;
         public string EnemyAI;
+        public int AlgorithmRevision;
+        public int CandidateBudget;
+        public int CandidatesEvaluated;
+        public string Conclusion;
+        public string[] FailureReasons;
+        public string SearchStopReason;
         public int Seed;
         public int TrainingSeeds;
         public int ValidationSeeds;
@@ -40,6 +46,11 @@ namespace CardGamePrototype.Battle
                 || SearchRounds < 1 || SearchRounds > 20 || string.IsNullOrWhiteSpace(Report)
                 || !IsDeviation(InitialDeviation) || !IsDeviation(TrainingDeviation) || !IsDeviation(ValidationDeviation))
                 throw new ArgumentException("Файл не містить повного завершеного результату балансування.");
+            if (AlgorithmRevision != 0 && (AlgorithmRevision != 2 || CandidateBudget < 12 || CandidateBudget > 256
+                || CandidatesEvaluated < 1 || CandidatesEvaluated > CandidateBudget || string.IsNullOrWhiteSpace(Conclusion)
+                || FailureReasons == null || string.IsNullOrWhiteSpace(SearchStopReason)
+                || MeetsTestCriteria != (FailureReasons.Length == 0)))
+                throw new ArgumentException("Некоректні відомості про алгоритм балансування.");
             Original.Validate();
             Recommendation.Validate();
             if (Original.Category != Recommendation.Category || Original.Rarity != Recommendation.Rarity

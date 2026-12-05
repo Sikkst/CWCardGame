@@ -15,6 +15,8 @@ MonoBehaviour:
   _id: strike
   _displayName: "Ритуальний ніж"
   _description: "Завдає 6 шкоди ворогу."
+  _artwork: {fileID: 2800000, guid: 98b48b56240264543948aacb230e1c68, type: 3}
+  _artworkFocus: {x: 0.5, y: 0.6}
   _category: 0
   _rarity: 0
   _costResource: 0

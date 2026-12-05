@@ -12,12 +12,14 @@ namespace CardGamePrototype.Rewards
         [SerializeField] private string _id = string.Empty;
         [SerializeField] private string _displayName = string.Empty;
         [SerializeField, TextArea] private string _description = string.Empty;
+        [SerializeField, Tooltip("Optional pact illustration; does not affect its bonus.")] private Texture2D _artwork = null;
         [SerializeField] private ContentRarity _rarity = ContentRarity.Common;
         [SerializeField] private PactBonus _bonus = PactBonus.MaxHealth;
         [SerializeField, Min(1)] private int _amount = 1;
         public string Id => _id;
         public string DisplayName => _displayName;
         public string Description => _description;
+        public Texture2D Artwork => _artwork;
         public ContentRarity Rarity => _rarity;
         public PactBonus Bonus => _bonus;
         public int Amount => _amount;

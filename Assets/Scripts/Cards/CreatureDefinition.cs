@@ -9,11 +9,15 @@ namespace CardGamePrototype.Cards
     {
         [SerializeField] private string _id = string.Empty;
         [SerializeField] private string _displayName = string.Empty;
+        [SerializeField] private Texture2D _artwork = null;
+        [SerializeField] private Vector2 _artworkFocus = new Vector2(0.5f, 0.65f);
         [SerializeField, Min(0)] private int _attack = 0;
         [SerializeField, Min(1)] private int _maxHealth = 1;
         [SerializeField] private CreatureAbilityDefinition[] _abilities = Array.Empty<CreatureAbilityDefinition>();
         public string Id => _id;
         public string DisplayName => _displayName;
+        public Texture2D Artwork => _artwork;
+        public Vector2 ArtworkFocus => _artworkFocus;
         public int Attack => _attack;
         public int MaxHealth => _maxHealth;
         public IReadOnlyList<CreatureAbilityDefinition> Abilities => Array.AsReadOnly(_abilities);

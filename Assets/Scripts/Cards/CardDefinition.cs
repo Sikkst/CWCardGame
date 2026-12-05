@@ -10,6 +10,8 @@ namespace CardGamePrototype.Cards
         [SerializeField] private string _id = string.Empty;
         [SerializeField] private string _displayName = string.Empty;
         [SerializeField, TextArea] private string _description = string.Empty;
+        [SerializeField, Tooltip("Optional illustration; leaves battle rules unchanged.")] private Texture2D _artwork = null;
+        [SerializeField] private Vector2 _artworkFocus = new Vector2(0.5f, 0.6f);
         [SerializeField] private CardCategory _category = CardCategory.PhysicalAction;
         [SerializeField] private ContentRarity _rarity = ContentRarity.Common;
         [SerializeField] private CardCostResource _costResource = CardCostResource.Mana;
@@ -23,6 +25,8 @@ namespace CardGamePrototype.Cards
         public string Id => _id;
         public string DisplayName => _displayName;
         public string Description => _description;
+        public Texture2D Artwork => _artwork;
+        public Vector2 ArtworkFocus => _artworkFocus;
         public CardCategory Category => _category;
         public ContentRarity Rarity => _rarity;
         public CardCostResource CostResource => _costResource;

@@ -135,7 +135,7 @@ namespace CardGamePrototype.UI
 
         private static void CreateVolumeControls(Transform parent, MenuAtmosphere atmosphere)
         {
-            VolumeSlider("АТМОСФЕРА", parent, 0.14f, atmosphere.AmbienceVolume, atmosphere.SetAmbienceVolume);
+            VolumeSlider("МУЗИКА", parent, 0.14f, atmosphere.AmbienceVolume, atmosphere.SetAmbienceVolume);
             VolumeSlider("ЕФЕКТИ", parent, 0.30f, atmosphere.EffectsVolume, atmosphere.SetEffectsVolume);
         }
 

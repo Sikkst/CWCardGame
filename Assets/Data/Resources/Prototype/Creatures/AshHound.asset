@@ -14,6 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   _id: ash_hound
   _displayName: "Попелястий гончак"
+  _artwork: {fileID: 2800000, guid: 7e0a76243f7f05f45b8aae1d40d368b1, type: 3}
+  _artworkFocus: {x: 0.5, y: 0.65}
   _attack: 3
   _maxHealth: 4
   _abilities: []

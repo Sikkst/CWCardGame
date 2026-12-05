@@ -14,5 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   _id: grave_thrall
   _displayName: "Могильний слуга"
+  _artwork: {fileID: 2800000, guid: 00e647ede78d2f048ae752550f59e43e, type: 3}
+  _artworkFocus: {x: 0.5, y: 0.65}
   _attack: 1
   _maxHealth: 8

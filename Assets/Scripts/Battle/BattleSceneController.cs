@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using System.Collections;
+using System;
 using CardGamePrototype.Battle;
 using CardGamePrototype.Cards;
 using CardGamePrototype.Core;
@@ -7,6 +9,7 @@ using CardGamePrototype.Rewards;
 using CardGamePrototype.UI;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
 
 namespace CardGamePrototype.Battle
 {
@@ -28,6 +31,9 @@ namespace CardGamePrototype.Battle
 
         private BattleModel _battle;
         private Text _playerStatus;
+        private Text _runStatus;
+        private BattleHud _hud;
+        private bool IsInputBlocked => _isPresenting || _hud != null && _hud.IsJournalOpen;
         private Text _enemyStatus;
         private Text _turnStatus;
         private Text _handStatus;
@@ -50,6 +56,16 @@ namespace CardGamePrototype.Battle
         private int _standaloneGoldAward;
         private Transform _canvasTransform;
         private RunFlowController _runFlow;
+        [SerializeField] private bool _enableBattleAnimations = true;
+        private BattleAnimationPlayer _animations;
+        private GameAudio _audio;
+        private CanvasGroup _inputGroup;
+        private bool _isPresenting;
+        private bool _interrupted;
+        private BattleCommandResult _pendingResult;
+        private EventSystem _lockedEventSystem;
+        private bool _navigationWasEnabled;
+        public bool IsPresenting => _isPresenting;
 
         /// <summary>The mutable deck for this run, including cards chosen as rewards.</summary>
         public RunDeck CurrentRunDeck { get; private set; }
@@ -70,7 +86,11 @@ namespace CardGamePrototype.Battle
             _battle = _runFlow != null && _runFlow.CurrentRun != null
                 ? _runFlow.CreateBattle() : new BattleModel(CurrentRunDeck, PrototypeContent.LoadEnemyFormation(),
                     enemyTargetSelector: PrototypeContent.EnemyAI.CreateSelector());
+            _battle.RecordFeedback = true;
             CreateInterface();
+            bool boss = _runFlow?.CurrentRun?.Dungeon.CurrentRoom?.Type == CardGamePrototype.Dungeon.DungeonRoomType.Boss;
+            _audio = GameAudio.Attach(_runFlow != null ? _runFlow.gameObject : gameObject, boss ? MusicTheme.Boss : MusicTheme.Battle);
+            if (_audio != null) { _audio.BeginBattle(boss); _animations.BindAudio(_audio); }
             RefreshInterface();
             _message.text = "Оберіть карту; за потреби — ціль. Готовою істотою можна атакувати ворога.";
             string encounterIntro = _runFlow?.CurrentRun?.Dungeon.CurrentRoom?.Encounter?.Description;
@@ -87,19 +107,16 @@ namespace CardGamePrototype.Battle
                 : string.Format("ПОВЕРХ {0} • КІМНАТА {1} • {2}", room.FloorNumber, room.RoomNumber,
                     room.IsFinalBoss ? "ФІНАЛЬНИЙ БОС" : room.Type == CardGamePrototype.Dungeon.DungeonRoomType.Boss ? "БОС" : "БІЙ");
             if (room != null && room.Encounter != null) battleTitle += "\n" + room.Encounter.DisplayName;
-            CreateLabel(battleTitle, _canvasTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -75f), new Vector2(1400f, 100f), 32, TextAnchor.MiddleCenter);
-            _playerStatus = CreateLabel("", _canvasTransform, new Vector2(0f, 0.85f), new Vector2(0f, 0.85f), new Vector2(60f, 0f), new Vector2(400f, 200f), 24, TextAnchor.MiddleLeft);
+            _hud = canvas.gameObject.AddComponent<BattleHud>();
+            _hud.Initialize(canvas, battleTitle, () => { if (!IsInputBlocked) _hud.ShowJournal(_inputGroup, true); });
+            _playerStatus = _hud.PlayerStatus; _runStatus = _hud.RunStatus; _turnStatus = _hud.TurnStatus;
+            _enemyTurnLog = _hud.EnemyLog; _abilityLog = _hud.AbilityLog;
             _enemyStatus = CreateLabel("", _canvasTransform, new Vector2(0.5f, 0.79f), new Vector2(0.5f, 0.79f), Vector2.zero, new Vector2(850f, 60f), 28, TextAnchor.MiddleCenter);
-            _turnStatus = CreateLabel("", _canvasTransform, new Vector2(0.5f, 0.86f), new Vector2(0.5f, 0.86f), Vector2.zero, new Vector2(850f, 60f), 32, TextAnchor.MiddleCenter);
-            _message = CreateLabel("", _canvasTransform, new Vector2(0.5f, 0.31f), new Vector2(0.5f, 0.31f), Vector2.zero, new Vector2(1400f, 60f), 25, TextAnchor.MiddleCenter);
-            _handStatus = CreateLabel("", _canvasTransform, new Vector2(0.5f, 0.26f), new Vector2(0.5f, 0.26f), Vector2.zero, new Vector2(1300f, 50f), 24, TextAnchor.MiddleCenter);
-            _enemyTurnLog = CreateLabel("", _canvasTransform, new Vector2(1f, 0.52f), new Vector2(1f, 0.52f),
-                new Vector2(-20f, 0f), new Vector2(245f, 570f), 17, TextAnchor.UpperLeft);
-            _abilityLog = CreateLabel("", _canvasTransform, new Vector2(0f, 0.51f), new Vector2(0f, 0.51f),
-                new Vector2(20f, 0f), new Vector2(245f, 500f), 17, TextAnchor.UpperLeft);
-            CreateLabel("ВАШЕ ПОЛЕ", _canvasTransform, new Vector2(0.5f, 0.54f), new Vector2(0.5f, 0.54f), Vector2.zero, new Vector2(850f, 40f), 24, TextAnchor.MiddleCenter);
+            _message = CreateLabel("", _canvasTransform, new Vector2(0.5f, 0.365f), new Vector2(0.5f, 0.365f), Vector2.zero, new Vector2(1400f, 44f), 22, TextAnchor.MiddleCenter);
+            _handStatus = CreateLabel("", _canvasTransform, new Vector2(0.5f, 0.329f), new Vector2(0.5f, 0.329f), Vector2.zero, new Vector2(1300f, 28f), 20, TextAnchor.MiddleCenter);
+            CreateLabel("ВАШЕ ПОЛЕ", _canvasTransform, new Vector2(0.5f, 0.575f), new Vector2(0.5f, 0.575f), Vector2.zero, new Vector2(850f, 30f), 22, TextAnchor.MiddleCenter);
             _cancelTargetButton = CreateButton("Cancel Target", "СКАСУВАТИ ВИБІР", _canvasTransform,
-                new Vector2(1f, 0.86f), new Vector2(-220f, 0f), new Vector2(330f, 70f),
+                new Vector2(0.5f, 0.045f), new Vector2(-410f, 0f), new Vector2(300f, 78f),
                 CancelTarget, new Color(0.2f, 0.3f, 0.4f, 1f), 22);
             CreateHandArea();
 
@@ -114,7 +131,7 @@ namespace CardGamePrototype.Battle
 
             _surrenderButton = CreateButton("Surrender", "ЗДАТИСЯ", _canvasTransform,
                 new Vector2(1f, 0.045f), new Vector2(-200f, 0f), new Vector2(300f, 78f),
-                () => { ClearSelection(); _surrenderOverlay.SetActive(true); _surrenderOverlay.transform.SetAsLastSibling(); },
+                () => { if (IsInputBlocked) return; ClearSelection(); _surrenderOverlay.SetActive(true); _surrenderOverlay.transform.SetAsLastSibling(); },
                 new Color(0.42f, 0.18f, 0.24f), 22);
             _surrenderOverlay = RuntimeUIFactory.CreatePanel("Surrender Confirmation", _canvasTransform, new Color(0.03f, 0.025f, 0.05f, 0.98f));
             CreateLabel("ЗДАТИСЯ?\nЦе завершить забіг поразкою. Нагороди за цей бій не буде.", _surrenderOverlay.transform,
@@ -124,8 +141,14 @@ namespace CardGamePrototype.Battle
             CreateButton("Cancel Surrender", "ПРОДОВЖИТИ БІЙ", _surrenderOverlay.transform, new Vector2(0.63f, 0.4f), Vector2.zero,
                 new Vector2(400f, 80f), () => _surrenderOverlay.SetActive(false), new Color(0.2f, 0.32f, 0.4f), 26);
             _surrenderOverlay.SetActive(false);
+            foreach (Button button in new[] { _endTurnButton, _continueButton, _endRunButton, _surrenderButton, _cancelTargetButton })
+                OccultTheme.MenuButton(button, button == _endTurnButton || button == _continueButton);
 
             CreateRewardOverlay();
+            _inputGroup = canvas.gameObject.AddComponent<CanvasGroup>();
+            _animations = canvas.gameObject.AddComponent<BattleAnimationPlayer>();
+            _animations.Initialize((RectTransform)canvas.transform, _playerStatus);
+            _animations.BindHud(_hud);
 
             RuntimeUIFactory.EnsureEventSystem();
         }
@@ -135,8 +158,8 @@ namespace CardGamePrototype.Battle
             GameObject area = new GameObject("Hand Viewport", typeof(RectTransform), typeof(ScrollRect), typeof(RectMask2D));
             area.transform.SetParent(_canvasTransform, false);
             RectTransform viewport = area.GetComponent<RectTransform>();
-            viewport.anchorMin = viewport.anchorMax = new Vector2(0.5f, 0.155f);
-            viewport.sizeDelta = new Vector2(HandViewportWidth, 175f);
+            viewport.anchorMin = viewport.anchorMax = new Vector2(0.5f, 0.195f);
+            viewport.sizeDelta = new Vector2(HandViewportWidth, 264f);
             GameObject content = new GameObject("Hand Content", typeof(RectTransform));
             content.transform.SetParent(area.transform, false);
             _handContent = content.GetComponent<RectTransform>();
@@ -154,9 +177,13 @@ namespace CardGamePrototype.Battle
         private void CreateRewardOverlay()
         {
             _rewardOverlay = RuntimeUIFactory.CreatePanel("Reward Overlay", _canvasTransform, new Color(0.025f, 0.035f, 0.055f, 0.96f));
+            RunScreenStyle.Background(_rewardOverlay.transform);
 
             _rewardTitle = CreateLabel("ПЕРЕМОГА!", _rewardOverlay.transform,
-                new Vector2(0.5f, 0.76f), new Vector2(0.5f, 0.76f), Vector2.zero, new Vector2(1100f, 180f), 40, TextAnchor.MiddleCenter);
+                new Vector2(0.5f, 0.84f), new Vector2(0.5f, 0.84f), Vector2.zero, new Vector2(1300f, 100f), 40, TextAnchor.MiddleCenter);
+            _rewardTitle.color = OccultTheme.Paper;
+            RunScreenStyle.Label("Reward Instruction", "ОБЕРІТЬ ОДНУ КАРТУ АБО ПАКТ\nМожна пропустити вибір — золото залишається у вас.", _rewardOverlay.transform,
+                new Vector2(.5f, .715f), Vector2.zero, new Vector2(1200, 80), 25);
 
             _rewardOverlay.SetActive(false);
         }
@@ -168,7 +195,7 @@ namespace CardGamePrototype.Battle
             if (_runFlow != null) _displayedRewardOffer = _runFlow.RewardOffer;
             else RecordStandaloneBattle();
             int gold = _runFlow != null ? _runFlow.LastVictoryGold : _standaloneGoldAward;
-            _rewardTitle.text = string.Format("ПЕРЕМОГА! Зараховано {0} золота.\nОберіть одну карту або пакт. Пропуск зберігає золото.", gold);
+            _rewardTitle.text = string.Format("ПЕРЕМОГА\n+{0} ЗОЛОТА ЗАРАХОВАНО", gold);
             for (int i = 0; i < _displayedRewardOffer.Count; i++)
             {
                 RewardOption option = _displayedRewardOffer[i];
@@ -179,21 +206,24 @@ namespace CardGamePrototype.Battle
                     : string.Format("{0}\n{1} • {2}\n{3} {4}\n{5}", card.DisplayName,
                     GetCardTypeName(card.Category), RarityPresentation.GetName(card.Rarity), card.Cost,
                     card.CostResource == CardCostResource.Mana ? "мани" : "здоров’я", (card.Description + (card.Exhausts ? "\nВиснаження." : string.Empty)));
-                CreateButton("Reward " + i, label, _rewardOverlay.transform,
+                Button rewardButton = RunScreenStyle.Button("Reward " + i, label, _rewardOverlay.transform,
                     new Vector2(0.5f, 0.43f), new Vector2((i - (_displayedRewardOffer.Count - 1) * 0.5f) * 360f, 0f),
-                    new Vector2(320f, 230f), delegate { ClaimReward(option); }, RarityPresentation.GetCardColor(option.Rarity), 25);
+                    new Vector2(320f, 490f), delegate { ClaimReward(option); }, false, 25);
+                if (!option.IsPact) CardFaceView.ApplyCard(rewardButton, card);
+                else RunScreenStyle.PactFace(rewardButton, option.Pact);
             }
             if (_displayedRewardOffer.Count == 0)
                 CreateLabel("Немає доступних карт чи пактів. Золото вже зараховано.", _rewardOverlay.transform,
                     new Vector2(0.5f, 0.43f), new Vector2(0.5f, 0.43f), Vector2.zero, new Vector2(1100f, 100f), 28, TextAnchor.MiddleCenter);
-            CreateButton("Skip Reward", "ПРОПУСТИТИ ВИБІР", _rewardOverlay.transform,
-                new Vector2(0.5f, 0.18f), Vector2.zero, new Vector2(390f, 80f), SkipReward,
-                new Color(0.35f, 0.29f, 0.2f, 1f), 25);
+            RunScreenStyle.Button("Skip Reward", "ПРОПУСТИТИ ВИБІР", _rewardOverlay.transform,
+                new Vector2(0.5f, 0.12f), Vector2.zero, new Vector2(390f, 80f), SkipReward,
+                false, 25);
             _rewardOfferDisplayed = true;
         }
 
         private void PlayCard(int handIndex)
         {
+            if (IsInputBlocked) return;
             if (!_battle.IsPlayerTurn || handIndex < 0 || handIndex >= _battle.Hand.Count)
                 return;
             ClearSelection();
@@ -203,11 +233,12 @@ namespace CardGamePrototype.Battle
                 TryResolveSelectedCard();
                 return;
             }
-            ShowResult(_battle.PlayCard(handIndex));
+            ExecuteCommand(() => _battle.PlayCard(handIndex), _handButtons[handIndex]);
         }
 
         private void SelectEnemy(int enemyId)
         {
+            if (IsInputBlocked) return;
             if (SelectedCard != null)
             {
                 if (SelectedCard.RequiresEnemyTarget)
@@ -220,11 +251,12 @@ namespace CardGamePrototype.Battle
             int? allyId = _selectedAllyId;
             ClearSelection();
             if (allyId.HasValue)
-                ShowResult(_battle.AttackWithCreature(allyId.Value, enemyId));
+                ExecuteCommand(() => _battle.AttackWithCreature(allyId.Value, enemyId));
         }
 
         private void TryResolveSelectedCard()
         {
+            if (IsInputBlocked) return;
             CardDefinition card = SelectedCard;
             if (card == null) return;
             if (card.RequiresEnemyTarget && !_cardEnemyTargetId.HasValue)
@@ -237,7 +269,7 @@ namespace CardGamePrototype.Battle
                 int? enemyId = _cardEnemyTargetId;
                 int? allyId = _cardAllyTargetId;
                 ClearSelection();
-                ShowResult(_battle.PlayCard(handIndex, enemyId, allyId));
+                ExecuteCommand(() => _battle.PlayCard(handIndex, enemyId, allyId), _handButtons[handIndex]);
                 return;
             }
             RefreshInterface();
@@ -245,6 +277,7 @@ namespace CardGamePrototype.Battle
 
         private void SelectAlly(int allyId)
         {
+            if (IsInputBlocked) return;
             if (!_battle.IsPlayerTurn)
                 return;
             if (SelectedCard != null && SelectedCard.RequiresAllyTarget)
@@ -269,6 +302,7 @@ namespace CardGamePrototype.Battle
 
         private void CancelTarget()
         {
+            if (IsInputBlocked) return;
             ClearSelection();
             _message.text = "Вибір скасовано. Ресурси не витрачено.";
             RefreshInterface();
@@ -276,12 +310,15 @@ namespace CardGamePrototype.Battle
 
         private void EndTurn()
         {
+            if (IsInputBlocked) return;
             ClearSelection();
-            ShowResult(_battle.EndPlayerTurn());
+            _turnStatus.text = "ХІД ВОРОГІВ";
+            ExecuteCommand(_battle.EndPlayerTurn);
         }
 
         private void ContinueToDungeon()
         {
+            if (IsInputBlocked) return;
             if (_runFlow != null)
             {
                 _runFlow.ReturnToDungeon();
@@ -290,6 +327,7 @@ namespace CardGamePrototype.Battle
 
         private void EndRun()
         {
+            if (IsInputBlocked) return;
             if (_runFlow != null)
             {
                 _runFlow.EndRun();
@@ -298,6 +336,7 @@ namespace CardGamePrototype.Battle
 
         private void Surrender()
         {
+            if (IsInputBlocked) return;
             BattleCommandResult result = _battle.Surrender();
             if (!result.Succeeded) return;
             ClearSelection();
@@ -311,6 +350,7 @@ namespace CardGamePrototype.Battle
 
         private void ClaimReward(RewardOption reward)
         {
+            if (IsInputBlocked) return;
             if (_battle.Outcome != BattleOutcome.PlayerWon || _rewardClaimed)
             {
                 return;
@@ -336,6 +376,7 @@ namespace CardGamePrototype.Battle
                 else CurrentRunDeck.AddCard(reward.Card);
             }
             _rewardClaimed = true;
+            if (_audio != null) _audio.Play(reward.IsPact ? GameSound.Pact : GameSound.Reward);
             _message.text = reward.IsPact ? string.Format("Отримано пакт «{0}».", reward.DisplayName)
                 : string.Format("Карту «{0}» додано до колоди забігу. У колоді {1} карт.", reward.DisplayName, CurrentRunDeck.Count);
             RefreshInterface();
@@ -343,6 +384,7 @@ namespace CardGamePrototype.Battle
 
         private void SkipReward()
         {
+            if (IsInputBlocked) return;
             if (_battle.Outcome != BattleOutcome.PlayerWon || _rewardClaimed)
                 return;
             if (_runFlow != null && !_runFlow.SkipReward())
@@ -352,11 +394,111 @@ namespace CardGamePrototype.Battle
             RefreshInterface();
         }
 
+        private void ExecuteCommand(Func<BattleCommandResult> command, Button playedCard = null)
+        {
+            if (IsInputBlocked) return;
+            bool animate = Application.isPlaying && _enableBattleAnimations && isActiveAndEnabled;
+            Vector2 origin = playedCard != null ? _animations.Position((RectTransform)playedCard.transform) : Vector2.zero;
+            if (animate) _animations.CaptureViews(_battle, _enemyButtons, _allyButtons, _handButtons);
+            SetPresentationLock(true);
+            BattleCommandResult result = command();
+            if (!animate || !result.Succeeded || _battle.Feedback.Count == 0)
+            {
+                if (result.Succeeded && !animate && _audio != null)
+                    foreach (BattleFeedbackEvent item in _battle.Feedback) _audio.PlayFeedback(item);
+                ShowResult(result); SetPresentationLock(false); return;
+            }
+            if (playedCard != null) playedCard.gameObject.SetActive(false);
+            var events = new List<BattleFeedbackEvent>(_battle.Feedback);
+            _pendingResult = result;
+            StartCoroutine(Present(events, origin, result));
+        }
+
+        private void SetPresentationLock(bool locked)
+        {
+            _isPresenting = locked;
+            // Disabling CanvasGroup.interactable would tint every card grey during playback.
+            if (_inputGroup != null) _inputGroup.blocksRaycasts = !locked;
+            if (locked && _lockedEventSystem == null && EventSystem.current != null)
+            {
+                _lockedEventSystem = EventSystem.current;
+                _navigationWasEnabled = _lockedEventSystem.sendNavigationEvents;
+                _lockedEventSystem.sendNavigationEvents = false;
+            }
+            else if (!locked && _lockedEventSystem != null)
+            {
+                _lockedEventSystem.sendNavigationEvents = _navigationWasEnabled;
+                _lockedEventSystem = null;
+            }
+            if (_canvasTransform != null)
+                foreach (CardInspection inspection in _canvasTransform.GetComponentsInChildren<CardInspection>(true))
+                    inspection.SetSuppressed(locked);
+        }
+
+        private IEnumerator Present(IReadOnlyList<BattleFeedbackEvent> events, Vector2 origin, BattleCommandResult result)
+        {
+            IEnumerator playback = _animations.Play(events, origin);
+            while (true)
+            {
+                bool next;
+                try { next = playback.MoveNext(); }
+                catch (Exception exception) { AnimationFailed(exception); yield break; }
+                if (!next) break;
+                yield return playback.Current;
+            }
+            try { ShowResult(result); _pendingResult = null; }
+            catch (Exception exception) { AnimationFailed(exception); yield break; }
+            bool drew = false;
+            foreach (BattleFeedbackEvent item in events) drew |= item.Kind == BattleFeedbackKind.Draw;
+            if (drew && _battle.Outcome == BattleOutcome.InProgress)
+            {
+                IEnumerator deal = _animations.DealHand(_handButtons);
+                while (true)
+                {
+                    bool next;
+                    try { next = deal.MoveNext(); }
+                    catch (Exception exception) { AnimationFailed(exception); yield break; }
+                    if (!next) break;
+                    yield return deal.Current;
+                }
+            }
+            SetPresentationLock(false);
+        }
+
+        private void AnimationFailed(Exception exception)
+        {
+            _animations.ClearEffects(); _pendingResult = null; SetPresentationLock(false);
+            SceneFailureHandler.Show(gameObject.scene, exception);
+        }
+
+        private void OnDisable()
+        {
+            if (_hud != null && _hud.IsJournalOpen) _hud.ShowJournal(_inputGroup, false);
+            _interrupted = _isPresenting; StopAllCoroutines();
+            if (_interrupted && _audio != null) _audio.StopEffects();
+            if (_animations != null) _animations.ClearEffects();
+            SetPresentationLock(false);
+        }
+
+        private void OnEnable()
+        {
+            if (!_interrupted || _battle == null) return;
+            _interrupted = false;
+            SceneFailureHandler.Execute(gameObject.scene, () =>
+            {
+                if (_pendingResult != null) { ShowResult(_pendingResult); _pendingResult = null; }
+                else RefreshInterface();
+                SetPresentationLock(false);
+            });
+        }
+
         private void ShowResult(BattleCommandResult result)
         {
             if (_runFlow != null && _battle.Outcome != BattleOutcome.InProgress)
                 _runFlow.CompleteBattle(_battle);
             else if (_runFlow == null) RecordStandaloneBattle();
+            if (_battle.Outcome != BattleOutcome.InProgress && _audio != null)
+                _audio.EndBattle(_battle.Outcome == BattleOutcome.PlayerWon, _runFlow != null ? _runFlow.LastVictoryGold : _standaloneGoldAward);
             _message.text = result.Message;
             RefreshInterface();
         }
@@ -381,9 +523,12 @@ namespace CardGamePrototype.Battle
             _playerStatus.text = string.Format("ВІДЬМА\nЗдоров’я: {0}/{1}\nБлок: {2}\nМана: {3}/{4}",
                 finished ? run.Health : _battle.PlayerHealth, finished ? run.MaxHealth : _battle.PlayerMaxHealth,
                 _battle.PlayerBlock, _battle.PlayerMana, _battle.PlayerMaxMana);
+            _hud.SetHealth(finished ? run.Health : _battle.PlayerHealth, finished ? run.MaxHealth : _battle.PlayerMaxHealth);
+            _hud.SetMana(_battle.PlayerMana, _battle.PlayerMaxMana);
             if (run != null)
-                _playerStatus.text += string.Format("\nЗолото: {0}\nПакти: {1} • Шкода істот: +{2}",
-                    run.Gold, run.Pacts.Count, run.AlliedCreatureDamageBonus);
+                _runStatus.text = string.Format("Золото: {0}   •   Карт: {1}\nПактів: {2}   •   Сила істот: +{3}\n{4}",
+                    run.Gold, CurrentRunDeck.Count, run.Pacts.Count, run.AlliedCreatureDamageBonus,
+                    _runFlow?.ActiveStartingDeck?.DisplayName ?? "Самостійний тестовий бій");
             _enemyStatus.text = string.Format("ВОРОЖЕ ПОЛЕ: {0}/{1}", _battle.Enemies.Count, BattleModel.MaxCreaturesPerSide);
             _enemyTurnLog.text = "ОСТАННІЙ ХІД ВОРОГІВ\n\n" + string.Join("\n\n", _battle.LastEnemyTurnLog);
             RefreshAbilityDetails();
@@ -409,7 +554,7 @@ namespace CardGamePrototype.Battle
             ClearButtons(_handButtons);
             float spacing = 225f;
             float contentWidth = Mathf.Max(HandViewportWidth, _battle.Hand.Count * spacing);
-            _handContent.sizeDelta = new Vector2(contentWidth, 155f);
+            _handContent.sizeDelta = new Vector2(contentWidth, 238f);
             _handContent.anchoredPosition = new Vector2(
                 Mathf.Clamp(_handContent.anchoredPosition.x, HandViewportWidth - contentWidth, 0f), 0f);
             float firstCardPosition = -(_battle.Hand.Count - 1) * spacing * 0.5f;
@@ -423,11 +568,12 @@ namespace CardGamePrototype.Battle
                 Color color = RarityPresentation.GetCardColor(card.Rarity);
                 Button handButton = CreateButton(title, title + "\n" + description, _handContent,
                     new Vector2(0f, 0.5f), new Vector2(contentWidth * 0.5f + firstCardPosition + i * spacing, 0f),
-                    new Vector2(205f, 155f), delegate { PlayCard(handIndex); }, color, 21);
+                    new Vector2(205f, 238f), delegate { PlayCard(handIndex); }, color, 21);
                 handButton.interactable = _battle.IsPlayerTurn
                     && (!card.RequiresAllyTarget || _battle.Allies.Count > 0)
                     && (!card.RequiresEnemyTarget || _battle.Enemies.Count > 0)
                     && (card.CostResource == CardCostResource.Mana ? _battle.PlayerMana >= card.Cost : _battle.PlayerHealth >= card.Cost);
+                CardFaceView.ApplyCard(handButton, card);
                 _handButtons.Add(handButton);
                 if (_selectedHandIndex == handIndex)
                 {
@@ -435,6 +581,7 @@ namespace CardGamePrototype.Battle
                     selection.effectColor = new Color(1f, 0.9f, 0.45f, 1f);
                     selection.effectDistance = new Vector2(3f, -3f);
                     selection.useGraphicAlpha = false;
+                    handButton.GetComponent<RectTransform>().anchoredPosition += new Vector2(0, 6);
                 }
             }
 
@@ -464,10 +611,12 @@ namespace CardGamePrototype.Battle
                     enemy.Id, enemy.Definition.DisplayName, enemy.Attack, enemy.Health, enemy.MaxHealth, enemy.Block, enemy.Statuses.Count);
                 int enemyId = enemy == null ? -1 : enemy.Id;
                 Button button = CreateButton("Enemy Slot " + i, label, _canvasTransform,
-                    new Vector2(0.5f, 0.66f), new Vector2((i - 3) * 190f, 0f), new Vector2(175f, 165f),
+                    new Vector2(0.5f, 0.68f), new Vector2((i - 3) * 190f, 0f), new Vector2(175f, 190f),
                     delegate { SelectEnemy(enemyId); }, new Color(0.38f, 0.21f, 0.26f, 1f), 20);
                 button.interactable = enemy != null && ((SelectedCard != null && SelectedCard.RequiresEnemyTarget)
                     || _selectedAllyId.HasValue) && _battle.IsPlayerTurn;
+                CardFaceView.ApplyCreature(button, enemy, true, _cardEnemyTargetId == enemyId);
+                if (button.interactable) HighlightTarget(button);
                 _enemyButtons.Add(button);
             }
         }
@@ -485,13 +634,22 @@ namespace CardGamePrototype.Battle
                 Color color = _selectedAllyId == allyId || _cardAllyTargetId == allyId
                     ? new Color(0.6f, 0.47f, 0.15f, 1f) : new Color(0.18f, 0.34f, 0.3f, 1f);
                 Button button = CreateButton("Ally Slot " + i, label, _canvasTransform,
-                    new Vector2(0.5f, 0.44f), new Vector2((i - 3) * 190f, 0f), new Vector2(175f, 170f),
+                    new Vector2(0.5f, 0.475f), new Vector2((i - 3) * 190f, 0f), new Vector2(175f, 190f),
                     delegate { SelectAlly(allyId); }, color, 19);
                 button.interactable = ally != null && _battle.IsPlayerTurn
                     && ((SelectedCard != null && SelectedCard.RequiresAllyTarget)
                         || (SelectedCard == null && ally.CanAttack));
+                CardFaceView.ApplyCreature(button, ally, false, _selectedAllyId == allyId || _cardAllyTargetId == allyId);
+                if (button.interactable && SelectedCard != null && SelectedCard.RequiresAllyTarget) HighlightTarget(button);
                 _allyButtons.Add(button);
             }
+        }
+
+        private static void HighlightTarget(Button button)
+        {
+            var outline = button.gameObject.AddComponent<Outline>();
+            outline.effectColor = new Color(.45f, .95f, .65f); outline.effectDistance = new Vector2(2, -2);
+            outline.useGraphicAlpha = false;
         }
 
         private void RefreshAbilityDetails()
@@ -517,6 +675,13 @@ namespace CardGamePrototype.Battle
                 for (int i = 0; i < System.Math.Min(3, selected.Statuses.Count); i++)
                     details += "\n" + selected.Statuses[i].Definition.DisplayName + ": " + selected.Statuses[i].RemainingTurns + " ход.";
             }
+            RunState run = _runFlow != null ? _runFlow.CurrentRun : _standaloneRun;
+            if (run != null && run.Pacts.Count > 0)
+            {
+                details += "\n\nПАКТИ ЗАБІГУ\n";
+                foreach (PactDefinition pact in run.Pacts)
+                    details += "\n" + RarityPresentation.Colorize(pact.DisplayName, pact.Rarity) + "\n" + pact.Description + "\n";
+            }
             _abilityLog.text = details;
         }
 
@@ -527,7 +692,8 @@ namespace CardGamePrototype.Battle
                 if (button != null)
                 {
                     button.gameObject.SetActive(false);
-                    Destroy(button.gameObject);
+                    if (Application.isPlaying) Destroy(button.gameObject);
+                    else DestroyImmediate(button.gameObject);
                 }
             }
             buttons.Clear();
@@ -558,7 +724,7 @@ namespace CardGamePrototype.Battle
             label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             label.fontSize = fontSize;
             label.alignment = alignment;
-            label.color = new Color(0.93f, 0.95f, 0.98f, 1f);
+            label.color = OccultTheme.Paper;
             label.horizontalOverflow = HorizontalWrapMode.Wrap;
             label.verticalOverflow = VerticalWrapMode.Overflow;
             label.raycastTarget = false;
@@ -589,6 +755,7 @@ namespace CardGamePrototype.Battle
             colors.pressedColor = Color.Lerp(normalColor, Color.black, 0.2f);
             colors.disabledColor = Color.Lerp(normalColor, Color.black, 0.35f);
             button.colors = colors;
+            if (BattleFrameStyle.AppliesTo(rect)) OccultTheme.Frame(rect, OccultTheme.Gold);
 
             Text buttonLabel = CreateLabel(label, buttonObject.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, fontSize, TextAnchor.MiddleCenter);
             StretchToParent(buttonLabel.rectTransform);

@@ -39,6 +39,8 @@ namespace CardGamePrototype.UI
             var handler = go.AddComponent<SceneFailureHandler>();
             // Mark the scene failed before logging or building UI, including reentrant callbacks.
             Debug.LogException(exception);
+            foreach (var audio in UnityEngine.Object.FindObjectsByType<GameAudio>()) audio.enabled = false;
+            foreach (var audio in UnityEngine.Object.FindObjectsByType<MenuAtmosphere>()) audio.enabled = false;
             foreach (var flow in UnityEngine.Object.FindObjectsByType<RunFlowController>())
                 flow.AbortRunAfterError();
             foreach (GameObject root in scene.GetRootGameObjects())

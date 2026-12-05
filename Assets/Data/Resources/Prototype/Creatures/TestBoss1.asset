@@ -14,6 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   _id: test_boss_1
   _displayName: "Тестовий бос 1"
+  _artwork: {fileID: 2800000, guid: 7ccf5ef7472a6414bae6031764421c36, type: 3}
+  _artworkFocus: {x: 0.5, y: 0.65}
   _attack: 2
   _maxHealth: 12
   _abilities: []

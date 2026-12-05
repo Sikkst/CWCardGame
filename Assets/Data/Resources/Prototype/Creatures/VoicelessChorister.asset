@@ -14,6 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   _id: voiceless_chorister
   _displayName: "Безголоса хористка"
+  _artwork: {fileID: 2800000, guid: 945055f426bb5324cbb543910975ad29, type: 3}
+  _artworkFocus: {x: 0.5, y: 0.65}
   _attack: 1
   _maxHealth: 5
   _abilities:

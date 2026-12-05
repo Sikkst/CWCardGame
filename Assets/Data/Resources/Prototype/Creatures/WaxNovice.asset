@@ -14,6 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   _id: wax_novice
   _displayName: "Восковий послушник"
+  _artwork: {fileID: 2800000, guid: c553d7fb4ae71ae4d9ffefef746f7837, type: 3}
+  _artworkFocus: {x: 0.5, y: 0.65}
   _attack: 1
   _maxHealth: 6
   _abilities: []

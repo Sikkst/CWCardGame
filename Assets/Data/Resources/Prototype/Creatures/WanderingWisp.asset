@@ -14,6 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier:
   _id: wandering_wisp
   _displayName: "Блукаючий вогник"
+  _artwork: {fileID: 2800000, guid: 4527c76ee0bac084782b7c32138f38ed, type: 3}
+  _artworkFocus: {x: 0.5, y: 0.65}
   _attack: 1
   _maxHealth: 2
   _abilities:

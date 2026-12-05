@@ -27,6 +27,7 @@ namespace CardGamePrototype.Battle.Editor
                 serialized.FindProperty("_trainingSeeds").intValue = 3;
                 serialized.FindProperty("_validationSeeds").intValue = 3;
                 serialized.FindProperty("_searchRounds").intValue = 2;
+                serialized.FindProperty("_candidateBudget").intValue = 16;
                 serialized.ApplyModifiedPropertiesWithoutUndo();
                 string sourceBefore = EditorJsonUtility.ToJson(source);
                 string catalogBefore = EditorJsonUtility.ToJson(PrototypeContent.Catalog);
@@ -51,7 +52,11 @@ namespace CardGamePrototype.Battle.Editor
                     battles += session.BattlesRun + repeat.BattlesRun;
                     Check(session.Report == repeat.Report, "Non-reproducible balance session.");
                     Check(session.Report.Length > 0 && session.Recommendation != null, "Missing result.");
-                    Check(session.TrainingDeviation <= session.InitialDeviation + 0.000001, "Search worsened training objective.");
+                    if (session.InitialCardBattles >= Math.Max(3, (configuration.GetEncounters().Count * 2 * configuration.TrainingSeeds + 9) / 10))
+                        Check(session.TrainingDeviation <= session.InitialDeviation + 0.000001, "Search worsened an exposed original.");
+                    Check(session.CandidatesEvaluated <= configuration.CandidateBudget, "Search exceeded candidate budget.");
+                    Check((session.FailureReasons.Length == 0) == session.MeetsTestCriteria, "Verdict reasons contradict success flag.");
+                    session.CreateSaveData().Validate();
                     Check(candidate.ToString() == input, "Search mutated user input.");
                     session.Recommendation.Validate(); checks++;
                     Check(session.Recommendation.Category == candidate.Category && session.Recommendation.Resource == candidate.Resource

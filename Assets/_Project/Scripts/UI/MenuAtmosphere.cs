@@ -6,8 +6,8 @@ namespace CardGamePrototype.UI
     /// <summary>Scene-local audio, saved volume preferences and a quiet entrance for menu presentation.</summary>
     public sealed class MenuAtmosphere : MonoBehaviour
     {
-        private const string AmbienceKey = "Presentation.AmbienceVolume";
-        private const string EffectsKey = "Presentation.EffectsVolume";
+        public const string AmbienceKey = "Presentation.AmbienceVolume";
+        public const string EffectsKey = "Presentation.EffectsVolume";
         private AudioSource _ambience;
         private AudioSource _effects;
         private AudioClip _hover;
@@ -28,7 +28,7 @@ namespace CardGamePrototype.UI
             EffectsVolume = Mathf.Clamp01(PlayerPrefs.GetFloat(EffectsKey, 0.5f));
             _ambience = gameObject.AddComponent<AudioSource>();
             _ambience.playOnAwake = false; _ambience.loop = true; _ambience.spatialBlend = 0;
-            _ambience.clip = Resources.Load<AudioClip>("Presentation/MenuDrone");
+            _ambience.clip = Resources.Load<AudioClip>("Presentation/Audio/MenuTheme");
             _effects = gameObject.AddComponent<AudioSource>();
             _effects.playOnAwake = false; _effects.spatialBlend = 0;
             _hover = Resources.Load<AudioClip>("Presentation/UiHover");

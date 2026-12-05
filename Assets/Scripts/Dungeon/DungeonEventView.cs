@@ -14,16 +14,20 @@ namespace CardGamePrototype.Dungeon
             DungeonEventDefinition definition = room.Event;
             if (definition == null) throw new System.InvalidOperationException("Entered event room has no event data.");
             Canvas canvas = RuntimeUIFactory.CreateCanvas("Event Canvas", new Color(0.085f, 0.055f, 0.12f, 1f));
-            RuntimeUIFactory.CreateLabel("Title", definition.DisplayName, canvas.transform,
+            RunScreenStyle.Background(canvas.transform);
+            var illustration = RunScreenStyle.Panel("Event Illustration", canvas.transform, new Vector2(.215f, .49f), Vector2.zero, new Vector2(440, 620));
+            RunScreenStyle.Art(illustration, RunScreenStyle.EventArt(definition), Vector2.zero, new Vector2(416, 596));
+            var reading = RunScreenStyle.Panel("Event Reading Panel", canvas.transform, new Vector2(.635f, .49f), Vector2.zero, new Vector2(920, 620));
+            RunScreenStyle.Label("Title", definition.DisplayName, canvas.transform,
                 new Vector2(0.5f, 0.91f), Vector2.zero, new Vector2(1500f, 85f), 44, TextAnchor.MiddleCenter);
-            RuntimeUIFactory.CreateLabel("Status", string.Format("Поверх {0} • Кімната {1} • Здоров’я: {2}/{3} • Золото: {4} • Карт: {5} • Пактів: {6}",
+            RunScreenStyle.Label("Status", string.Format("Поверх {0} • Кімната {1} • Здоров’я: {2}/{3} • Золото: {4} • Карт: {5} • Пактів: {6}",
                 room.FloorNumber, room.RoomNumber, run.Health, run.MaxHealth, run.Gold, run.Deck.Count, run.Pacts.Count), canvas.transform,
                 new Vector2(0.5f, 0.82f), Vector2.zero, new Vector2(1650f, 65f), 25, TextAnchor.MiddleCenter);
             bool resolved = flow.IsEventResolved(room);
             string story = resolved ? flow.LastEventResult : definition.Description;
             if (!run.IsAlive) story += "\nВідьма загинула. Забіг завершено.";
-            RuntimeUIFactory.CreateLabel("Story", story, canvas.transform,
-                new Vector2(0.5f, 0.68f), Vector2.zero, new Vector2(1500f, 170f), 28, TextAnchor.MiddleCenter);
+            RunScreenStyle.Label("Story", story, reading,
+                new Vector2(0.5f, 1f), new Vector2(0, -92), new Vector2(860f, 136f), 26, TextAnchor.MiddleCenter);
             if (!resolved && run.IsAlive)
             {
                 for (int i = 0; i < definition.Choices.Count; i++)
@@ -33,19 +37,20 @@ namespace CardGamePrototype.Dungeon
                     string text = choice.Text + "\n" + DescribeChoice(choice);
                     if (!available) text += "\nНедоступно: " + reason;
                     else if (!string.IsNullOrEmpty(reason)) text += "\n" + reason;
-                    Button button = RuntimeUIFactory.CreateButton("Event Choice " + i, text, canvas.transform,
-                        new Vector2(0.5f, 0.51f - i * 0.112f), Vector2.zero, new Vector2(1500f, 108f),
-                        delegate { flow.ChooseEventOption(room, choice); }, new Color(0.24f, 0.18f, 0.32f, 1f), 22);
+                    Button button = RunScreenStyle.Button("Event Choice " + i, text, reading,
+                        new Vector2(0.5f, 1f), new Vector2(0, -220 - i * 112), new Vector2(860f, 104f),
+                        delegate { flow.ChooseEventOption(room, choice); }, false, 20);
                     button.interactable = available;
                 }
             }
             else if (run.IsAlive)
-                RuntimeUIFactory.CreateButton("Continue", "ПРОДОВЖИТИ ШЛЯХ", canvas.transform,
+                RunScreenStyle.Button("Continue", "ПРОДОВЖИТИ ШЛЯХ", reading,
                     new Vector2(0.5f, 0.34f), Vector2.zero, new Vector2(620f, 90f), flow.CompleteNonCombatRoom,
-                    new Color(0.19f, 0.34f, 0.48f, 1f), 28);
-            RuntimeUIFactory.CreateButton("Main Menu", "ГОЛОВНЕ МЕНЮ", canvas.transform,
-                new Vector2(0.5f, 0.055f), Vector2.zero, new Vector2(390f, 65f), flow.EndRun,
-                new Color(0.35f, 0.29f, 0.2f, 1f), 24);
+                    true, 28);
+            else
+                RunScreenStyle.Button("End Run", "ЗАВЕРШИТИ ЗАБІГ", reading,
+                    new Vector2(0.5f, 0.34f), Vector2.zero, new Vector2(620f, 90f), flow.EndRun,
+                    true, 28);
             RuntimeUIFactory.EnsureEventSystem();
         }
 

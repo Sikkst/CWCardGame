@@ -71,7 +71,7 @@ namespace CardGamePrototype.UI
             CreateNumber(root, "Health", "Здоров’я істоти", 0.36f, "3");
             _exhaustButton = FormButton("Exhaust", root, 0.23f, 0.20f, 690f, delegate
             { _candidate.Exhausts = !_candidate.Exhausts; RefreshType(); });
-            FormButton("Run Balance", root, 0.23f, 0.10f, 690f, Begin, "АВТОМАТИЧНО ЗБАЛАНСУВАТИ");
+            FormButton("Run Balance", root, 0.23f, 0.10f, 690f, Begin, "ПІДІБРАТИ Й ПЕРЕВІРИТИ КАРТУ");
             _cancelButton = RuntimeUIFactory.CreateButton("Cancel", "СКАСУВАТИ", root, new Vector2(0.60f, 0.10f),
                 Vector2.zero, new Vector2(330f, 70f), Cancel, new Color(0.45f, 0.20f, 0.28f), 25);
             _cancelButton.interactable = false;
@@ -177,7 +177,8 @@ namespace CardGamePrototype.UI
                 _hasReport = false;
                 _savedResult = null;
                 _saveButton.interactable = false;
-                _report.text = "Тестування… Попередній результат очищено.";
+                _report.text = "Тестування… Попередній результат очищено.\nНавчання: " + _configuration.TrainingSeeds
+                    + " зерен; незалежна перевірка: " + _configuration.ValidationSeeds + "; до " + _configuration.CandidateBudget + " варіантів.";
                 _coroutine = StartCoroutine(Drive(session));
             }
             catch (ArgumentException exception) { _progress.text = exception.Message; }
@@ -187,6 +188,7 @@ namespace CardGamePrototype.UI
         private IEnumerator Drive(CardBalanceSession session)
         {
             yield return null;
+            var slice = System.Diagnostics.Stopwatch.StartNew();
             while (_work != null)
             {
                 bool more;
@@ -210,7 +212,12 @@ namespace CardGamePrototype.UI
                     });
                     yield break;
                 }
-                yield return null;
+                // Process cheap simulations within one frame; expensive battles still yield immediately afterwards.
+                if (slice.Elapsed.TotalMilliseconds >= 8)
+                {
+                    yield return null;
+                    slice.Restart();
+                }
             }
         }
 
@@ -254,6 +261,7 @@ namespace CardGamePrototype.UI
             _savedResult = data;
             _hasReport = true;
             _report.text = "ЗБЕРЕЖЕНИЙ ДОСЛІД • " + data.SavedAtUtc
+                + "\nАлгоритм: " + (data.AlgorithmRevision == 0 ? "попередній пошук" : "розширений пошук v2")
                 + "\nЦе історичний результат. Після змін контенту або правил потрібна нова перевірка.\n\n" + data.Report;
             _progress.text = "Завантажено: " + path;
             SetBusy(false);

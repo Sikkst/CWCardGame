@@ -15,6 +15,8 @@ MonoBehaviour:
   _id: summon_familiar
   _displayName: "Попелястий фамільяр"
   _description: "Прикликає попелястого фамільяра 2/3."
+  _artwork: {fileID: 2800000, guid: dac535f48438cdd45afc0d3625a35068, type: 3}
+  _artworkFocus: {x: 0.5, y: 0.6}
   _category: 2
   _rarity: 1
   _costResource: 0
