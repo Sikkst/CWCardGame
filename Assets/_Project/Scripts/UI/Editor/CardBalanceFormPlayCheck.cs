@@ -80,7 +80,8 @@ namespace CardGamePrototype.UI.Editor
                         if (Get<IEnumerator>("_work") != null) return;
                         var data = Get<CardBalanceSaveData>("_savedResult");
                         Check(data != null, "completed coroutine creates snapshot"); data.Validate();
-                        Check(data.AlgorithmRevision == 2 && Get<Text>("_report").text.StartsWith(data.Conclusion)
+                        Check(data.AlgorithmRevision == 3 && Get<Text>("_report").text == data.Report
+                            && data.Report.StartsWith("ВИСНОВОК ЩОДО РЕКОМЕНДОВАНОЇ КАРТИ") && data.Report.Contains(data.Conclusion)
                             && Button("Save Balance").interactable && Button("Run Balance").interactable
                             && !Button("Cancel").interactable, "new diagnostic report and controls restored");
                         Check(data.Original.Cost == 1 && data.Original.Damage == 6, "form values reached the simulation");
@@ -88,7 +89,7 @@ namespace CardGamePrototype.UI.Editor
                         Check(Get<CardBalanceSaveData>("_savedResult") == null && !Button("Save Balance").interactable
                             && !Get<bool>("_hasReport"), "edited input invalidates old result");
                         UnityEngine.Object.Destroy(_configuration);
-                        SessionState.SetString(Key + "Result", "PASS: actual Play Mode form; input binding, locked controls, cancellation, restart, time-sliced completion, revision-2 report, save availability, stale-result invalidation. No result written to the user's save directory.");
+                        SessionState.SetString(Key + "Result", "PASS: actual Play Mode form; input binding, locked controls, cancellation, restart, time-sliced completion, revision-3 report, save availability, stale-result invalidation. No result written to the user's save directory.");
                         EditorApplication.ExitPlaymode(); break;
                 }
             }

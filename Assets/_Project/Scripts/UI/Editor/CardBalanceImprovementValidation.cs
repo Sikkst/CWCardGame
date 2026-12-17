@@ -91,6 +91,71 @@ namespace CardGamePrototype.UI.Editor
             }
             finally { for (int i = Owned.Count - 1; i >= 0; i--) UnityEngine.Object.DestroyImmediate(Owned[i]); Owned.Clear(); }
         }
+
+        [MenuItem("Card Game/Validate Initial Card First")]
+        public static void RunInitialCardFirst()
+        {
+            try
+            {
+                var source = Resources.Load<CardBalanceConfiguration>("Prototype/Configuration/CardBalance"); source.Validate();
+                var fixture = Fixture(source);
+                var input = new CardBalanceCandidate { Cost = 1, Damage = 6 };
+                var accepted = Execute(fixture, input, "v3-accepted-original");
+                Check(accepted.InitialMeetsTestCriteria && accepted.MeetsTestCriteria && !accepted.SearchPerformed
+                    && accepted.CandidatesEvaluated == 1 && accepted.Recommendation.ToString() == input.ToString(),
+                    "An accepted original was changed or searched.");
+                int groups = fixture.GetEncounters().Count * 2;
+                Check(accepted.ValidationSeedOffset == CardBalanceSession.InitialValidationSeedOffset
+                    && accepted.BattlesRun == groups * (2 * fixture.TrainingSeeds + 2 * fixture.ValidationSeeds),
+                    "Accepted original performed extra battles or reused the wrong validation.");
+                var restored = JsonUtility.FromJson<CardBalanceSaveData>(JsonUtility.ToJson(accepted.CreateSaveData()));
+                restored.Validate();
+                Check(restored.AlgorithmRevision == 3 && restored.InitialMeetsTestCriteria && !restored.SearchPerformed,
+                    "Revision-3 gate metadata lost in JSON round trip.");
+                restored.AlgorithmRevision = 2; restored.Validate(); // Existing revision-2 files remain readable.
+                restored.AlgorithmRevision = 3; restored.ValidationSeedOffset = CardBalanceSession.SearchValidationSeedOffset;
+                bool rejected = false;
+                try { restored.Validate(); } catch (ArgumentException) { rejected = true; }
+                Check(rejected, "Contradictory validation seed metadata was accepted.");
+
+                var unplayed = Execute(fixture, new CardBalanceCandidate { Category = CardCategory.Spell, Damage = 0, Healing = 1 },
+                    "v3-insufficient-exposure");
+                Check(!unplayed.InitialMeetsTestCriteria && unplayed.SearchPerformed && !unplayed.MeetsTestCriteria
+                    && unplayed.ValidationSeedOffset == CardBalanceSession.SearchValidationSeedOffset,
+                    "Zero deviation without enough card plays was accepted, or search reused the original holdout.");
+                SetInt(fixture, "_validationSeeds", 7);
+                var differentHoldout = Execute(fixture,
+                    new CardBalanceCandidate { Category = CardCategory.Spell, Damage = 0, Healing = 1 }, "v3-holdout-isolation");
+                Check(unplayed.Recommendation.ToString() == differentHoldout.Recommendation.ToString()
+                    && unplayed.TrainingDeviation == differentHoldout.TrainingDeviation
+                    && unplayed.CandidatesEvaluated == differentHoldout.CandidatesEvaluated,
+                    "Independent measurements influenced the numerical search.");
+
+                // Reproduce both user examples using the actual configured decks and encounters.
+                var physical = Execute(source, input, "v3-real-physical-1-6");
+                Check(physical.InitialMeetsTestCriteria && !physical.SearchPerformed
+                    && physical.Recommendation.Cost == 1 && physical.Recommendation.Damage == 6,
+                    "The user's already acceptable 1-mana, 6-damage card was changed.");
+                var summon = Execute(source, new CardBalanceCandidate { Category = CardCategory.Summon, Cost = 3, Attack = 4, Health = 3 },
+                    "v3-real-summon-holdout-failure");
+                Check(summon.InitialDeviation <= CardBalanceSession.DeviationTolerance
+                    && summon.InitialValidationDeviation > CardBalanceSession.DeviationTolerance
+                    && !summon.InitialMeetsTestCriteria && summon.SearchPerformed
+                    && summon.ValidationSeedOffset == CardBalanceSession.SearchValidationSeedOffset,
+                    "A training-only pass skipped the initial independent rejection or the fresh final holdout.");
+                Check(summon.BattlesRun == source.GetEncounters().Count * 2
+                    * ((summon.CandidatesEvaluated + 1) * source.TrainingSeeds + 4 * source.ValidationSeeds),
+                    "Search repeated a training candidate or omitted an independent battle batch.");
+                CardGamePrototype.Battle.Editor.CardBalanceValidation.Run();
+                CardGamePrototype.Battle.Editor.RunSafetyValidation.Run();
+                File.WriteAllText("Logs/BalanceV2/initial-card-first-validation.txt",
+                    "PASS: accepted original kept without search; actual 1-mana/6-damage input kept; insufficient exposure rejected; "
+                    + "training pass and independent failure trigger search; fresh final seeds; search/holdout isolation; "
+                    + "battle counts; JSON v3 and legacy v2; regression and save safety.\n");
+                UnityEngine.Debug.Log("[InitialCardFirstValidation] PASS: original-first gating, unchanged accepted inputs, fresh holdout, JSON compatibility and regressions.");
+            }
+            finally { for (int i = Owned.Count - 1; i >= 0; i--) UnityEngine.Object.DestroyImmediate(Owned[i]); Owned.Clear(); }
+        }
     }
 }
 #endif

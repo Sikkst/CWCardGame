@@ -29,6 +29,10 @@ namespace CardGamePrototype.Battle
         public int BattlesRun;
         public bool MeetsTestCriteria;
         public double InitialDeviation;
+        public double InitialValidationDeviation;
+        public bool InitialMeetsTestCriteria;
+        public bool SearchPerformed;
+        public int ValidationSeedOffset;
         public double TrainingDeviation;
         public double ValidationDeviation;
         public string Report;
@@ -46,13 +50,22 @@ namespace CardGamePrototype.Battle
                 || SearchRounds < 1 || SearchRounds > 20 || string.IsNullOrWhiteSpace(Report)
                 || !IsDeviation(InitialDeviation) || !IsDeviation(TrainingDeviation) || !IsDeviation(ValidationDeviation))
                 throw new ArgumentException("Файл не містить повного завершеного результату балансування.");
-            if (AlgorithmRevision != 0 && (AlgorithmRevision != 2 || CandidateBudget < 12 || CandidateBudget > 256
+            if (AlgorithmRevision != 0 && ((AlgorithmRevision != 2 && AlgorithmRevision != 3) || CandidateBudget < 12 || CandidateBudget > 256
                 || CandidatesEvaluated < 1 || CandidatesEvaluated > CandidateBudget || string.IsNullOrWhiteSpace(Conclusion)
                 || FailureReasons == null || string.IsNullOrWhiteSpace(SearchStopReason)
                 || MeetsTestCriteria != (FailureReasons.Length == 0)))
                 throw new ArgumentException("Некоректні відомості про алгоритм балансування.");
             Original.Validate();
             Recommendation.Validate();
+            if (AlgorithmRevision == 3 && (!IsDeviation(InitialValidationDeviation)
+                || SearchPerformed == InitialMeetsTestCriteria
+                || ValidationSeedOffset != (SearchPerformed ? CardBalanceSession.SearchValidationSeedOffset : CardBalanceSession.InitialValidationSeedOffset)
+                || (InitialMeetsTestCriteria && (InitialDeviation > CardBalanceSession.DeviationTolerance
+                    || InitialValidationDeviation > CardBalanceSession.DeviationTolerance))
+                || (!SearchPerformed && (!MeetsTestCriteria || CandidatesEvaluated != 1
+                    || Original.ToString() != Recommendation.ToString()
+                    || TrainingDeviation != InitialDeviation || ValidationDeviation != InitialValidationDeviation))))
+                throw new ArgumentException("Результат суперечить перевірці початкової карти або використовує неправильну незалежну вибірку.");
             if (Original.Category != Recommendation.Category || Original.Rarity != Recommendation.Rarity
                 || Original.Resource != Recommendation.Resource || Original.Exhausts != Recommendation.Exhausts
                 || (Original.Damage == 0) != (Recommendation.Damage == 0)
